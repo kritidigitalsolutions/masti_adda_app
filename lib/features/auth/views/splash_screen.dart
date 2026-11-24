@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/app_images.dart';
+import 'package:masti_adda_app/core/services/firebase_service.dart';
 import 'package:masti_adda_app/utils/text_style.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
 import '../../../core/services/storage_service.dart';
@@ -67,7 +68,13 @@ class _SplashScreenState extends State<SplashScreen>
         // No token, go to onboarding
         Get.offAllNamed(AppRoutes.onboarding);
       } else {
-        // Token exists, go to home page
+        // Token exists, sync FCM token if registered
+        try {
+          if (Get.isRegistered<NotificationService>()) {
+            NotificationService.to.uploadToken();
+          }
+        } catch (_) {}
+        // Go to home page
         Get.offAllNamed(AppRoutes.home);
       }
     });

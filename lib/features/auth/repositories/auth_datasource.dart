@@ -49,12 +49,15 @@ class AuthDatasource {
   Future<VerifyOtpResult> verifyOtp({
     required String phone,
     required String otp,
+    String? fcmToken,
   }) async {
     try {
-      final response = await _apiService.postApi(AppUrl.verifyOtp, {
+      final body = {
         "phone": phone,
         "otp": otp,
-      });
+        if (fcmToken != null && fcmToken.isNotEmpty) "fcmToken": fcmToken,
+      };
+      final response = await _apiService.postApi(AppUrl.verifyOtp, body);
 
       if (response != null) {
         final token = response["token"] ?? "";

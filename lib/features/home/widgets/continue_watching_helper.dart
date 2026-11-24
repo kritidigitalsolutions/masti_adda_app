@@ -12,15 +12,15 @@ import 'package:masti_adda_app/utils/text_style.dart';
 
 class ContinueWatchingHelper {
   /// Plays content directly and resumes from the exact saved progressSeconds.
-  static void playDirectly(
+  static Future<void> playDirectly(
     BuildContext context,
     ContinueWatchingItem item, {
     VoidCallback? onFinished,
-  }) {
+  }) async {
     final bool isItemPremium =
         item.content?.isPremium ?? item.episode?.isPremium ?? false;
     if (isItemPremium) {
-      if (!checkPlayable(context, isPremium: true, title: item.displayTitle)) {
+      if (!await checkPlayable(context, isPremium: true, title: item.displayTitle)) {
         return;
       }
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/app_images.dart' show AppImages;
+import 'package:masti_adda_app/features/profile/controllers/delete_account_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/help_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
@@ -15,15 +16,37 @@ import 'package:masti_adda_app/utils/text_style.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.isRegistered<ProfileController>()
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late final ProfileController controller;
+  late final DeleteAccountController deleteAccountController;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.isRegistered<ProfileController>()
         ? Get.find<ProfileController>()
         : Get.put(ProfileController());
+    deleteAccountController = Get.isRegistered<DeleteAccountController>()
+        ? Get.find<DeleteAccountController>()
+        : Get.put(DeleteAccountController());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.fetchProfile();
+      deleteAccountController.fetchStatus();
+      if (Get.isRegistered<SubscriptionStatusController>()) {
+        Get.find<SubscriptionStatusController>().checkStatus();
+      }
+    });
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.backgroundColor,
       floatingActionButton: _buildWhatsAppFloatingButton(),
@@ -36,6 +59,7 @@ class ProfileScreen extends StatelessWidget {
                 onRefresh: () async {
                   await Future.wait([
                     controller.fetchProfile(),
+                    deleteAccountController.fetchStatus(),
                     if (Get.isRegistered<SubscriptionStatusController>())
                       Get.find<SubscriptionStatusController>().checkStatus(),
                   ]);
@@ -296,9 +320,42 @@ class ProfileScreen extends StatelessWidget {
           _ProfileListTile(
             icon: Icons.money_off_outlined,
             title: 'Refund Policy',
-            showDivider: false,
+            showDivider: true,
             onTap: () => Get.toNamed(AppRoutes.refundPolicy),
           ),
+          Obx(() {
+            final hasPending = deleteAccountController.hasPendingRequest;
+            return _ProfileListTile(
+              icon: Icons.person_remove_outlined,
+              iconColor: AppColors.errorColor,
+              title: 'Delete Account',
+              titleColor: AppColors.errorColor,
+              showDivider: false,
+              trailingWidget: hasPending
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.warningColor.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Text(
+                        'Pending',
+                        style: text11(
+                          color: AppColors.warningColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : null,
+              onTap: () => _showDeleteAccountSheet(context),
+            );
+          }),
         ],
       ),
     );
@@ -561,7 +618,7 @@ class ProfileScreen extends StatelessWidget {
     SharePlus.instance.share(
       ShareParams(
         text:
-            'Watch the best movies, web series, audio stories, and exclusive micro dramas on Masti Adda OTT!\n\nDownload now: https://play.google.com/store/apps/details?id=com.kritidigitalsolutions.golidoli',
+            'Watch the best movies, web series, audio stories, and exclusive micro dramas on Masti Adda OTT!\n\nDownload now: https://play.google.com/store/apps/details?id=com.mastiadda.app',
         subject: 'Experience unlimited entertainment on Masti Adda!',
       ),
     );
@@ -622,12 +679,448 @@ class ProfileScreen extends StatelessWidget {
       );
     }
   }
+
+  void _showDeleteAccountSheet(BuildContext context) {
+    if (deleteAccountController.hasPendingRequest) {
+      _showPendingDeletionDialog(context);
+      return;
+    }
+
+    deleteAccountController.commentsController.clear();
+    deleteAccountController.selectedReason.value =
+        deleteAccountController.predefinedReasons.first;
+
+    Get.bottomSheet(
+      isScrollControlled: true,
+      SafeArea(
+        child: Container(
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 16,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
+          decoration: const BoxDecoration(
+            color: AppColors.surfaceColor,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderColor,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorColor.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.person_remove_outlined,
+                        color: AppColors.errorColor,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Request Account Deletion',
+                        style: text16(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppColors.errorColor.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: AppColors.errorColor,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Once approved by our team, your account, active subscriptions, watchlist, and history will be permanently erased. This action cannot be undone.',
+                          style: text12(
+                            color: AppColors.secondaryTextColor,
+                            // height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Reason for Deletion *',
+                  style: text13(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                Obx(
+                  () => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardColor,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.borderColor),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: deleteAccountController.selectedReason.value,
+                        isExpanded: true,
+                        dropdownColor: AppColors.cardColor,
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: AppColors.secondaryTextColor,
+                        ),
+                        style: text14(color: AppColors.textColor),
+                        items: deleteAccountController.predefinedReasons
+                            .map(
+                              (reason) => DropdownMenuItem<String>(
+                                value: reason,
+                                child: Text(
+                                  reason,
+                                  style: text14(color: AppColors.textColor),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            deleteAccountController.selectedReason.value = val;
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Additional Comments (Optional)',
+                  style: text13(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: deleteAccountController.commentsController,
+                  maxLines: 3,
+                  style: text13(color: AppColors.textColor),
+                  decoration: InputDecoration(
+                    hintText: 'Tell us why you want to delete your account...',
+                    hintStyle: text13(color: AppColors.hintTextColor),
+                    filled: true,
+                    fillColor: AppColors.cardColor,
+                    contentPadding: const EdgeInsets.all(12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: AppColors.borderColor,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: AppColors.borderColor,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: AppColors.errorColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Get.back(),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.borderColor),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          'Cancel',
+                          style: text13(color: AppColors.secondaryTextColor),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Obx(() {
+                        final isSubmitting =
+                            deleteAccountController.isSubmitting.value;
+                        return ElevatedButton(
+                          onPressed: isSubmitting
+                              ? null
+                              : () async {
+                                  final res = await deleteAccountController
+                                      .submitRequest();
+                                  Get.back(); // close bottom sheet
+                                  if (res.success) {
+                                    Get.snackbar(
+                                      'Request Submitted',
+                                      res.message.isNotEmpty
+                                          ? res.message
+                                          : 'Your account deletion request has been submitted successfully.',
+                                      backgroundColor: AppColors.surfaceColor,
+                                      colorText: AppColors.successColor,
+                                      icon: const Icon(
+                                        Icons.check_circle_outline,
+                                        color: AppColors.successColor,
+                                      ),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                      margin: const EdgeInsets.all(16),
+                                      duration: const Duration(seconds: 4),
+                                    );
+                                  } else {
+                                    Get.snackbar(
+                                      'Notice',
+                                      res.message.isNotEmpty
+                                          ? res.message
+                                          : 'Failed to submit account deletion request.',
+                                      backgroundColor: AppColors.surfaceColor,
+                                      colorText: AppColors.errorColor,
+                                      icon: const Icon(
+                                        Icons.info_outline,
+                                        color: AppColors.errorColor,
+                                      ),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                      margin: const EdgeInsets.all(16),
+                                      duration: const Duration(seconds: 4),
+                                    );
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.errorColor,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  'Submit Request',
+                                  style: text13(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPendingDeletionDialog(BuildContext context) {
+    final data = deleteAccountController.deletionData.value;
+    final dateStr = data?.createdAt != null
+        ? AppDateUtils.formatDateMedium(data!.createdAt!)
+        : 'Recently';
+
+    Get.dialog(
+      Dialog(
+        backgroundColor: AppColors.surfaceColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningColor.withValues(alpha: 0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.hourglass_top_rounded,
+                      color: AppColors.warningColor,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Deletion Request Pending',
+                      style: text16(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'You already have a pending account deletion request under review.',
+                style: text13(
+                  color: AppColors.secondaryTextColor,
+                  // height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.cardColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Status:',
+                          style: text12(color: AppColors.hintTextColor),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.warningColor.withValues(
+                              alpha: 0.2,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            data?.status ?? 'Pending',
+                            style: text11(
+                              color: AppColors.warningColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (data?.reason != null && data!.reason!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Reason:',
+                            style: text12(color: AppColors.hintTextColor),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              data.reason!,
+                              style: text12(
+                                color: AppColors.textColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              textAlign: TextAlign.end,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Submitted on:',
+                          style: text12(color: AppColors.hintTextColor),
+                        ),
+                        Text(
+                          dateStr,
+                          style: text12(color: AppColors.secondaryTextColor),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Our support team will process your request within 48-72 hours.',
+                style: text12(color: AppColors.hintTextColor),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Get.back(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.cardColor,
+                    foregroundColor: AppColors.textColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      side: const BorderSide(color: AppColors.borderColor),
+                    ),
+                  ),
+                  child: Text('Close', style: text13()),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ProfileListTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? trailingText;
+  final Widget? trailingWidget;
+  final Color? iconColor;
+  final Color? titleColor;
   final VoidCallback onTap;
   final bool showDivider;
 
@@ -636,6 +1129,9 @@ class _ProfileListTile extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.trailingText,
+    this.trailingWidget,
+    this.iconColor,
+    this.titleColor,
     this.showDivider = true,
   });
 
@@ -648,12 +1144,22 @@ class _ProfileListTile extends StatelessWidget {
             horizontal: 4,
             vertical: 0,
           ),
-          leading: Icon(icon, color: AppColors.secondaryTextColor, size: 22),
-          title: Text(title, style: text14(color: AppColors.textColor)),
+          leading: Icon(
+            icon,
+            color: iconColor ?? AppColors.secondaryTextColor,
+            size: 22,
+          ),
+          title: Text(
+            title,
+            style: text14(color: titleColor ?? AppColors.textColor),
+          ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (trailingText != null) ...[
+              if (trailingWidget != null) ...[
+                trailingWidget!,
+                const SizedBox(width: 6),
+              ] else if (trailingText != null) ...[
                 Text(
                   trailingText!,
                   style: text13(color: AppColors.secondaryTextColor),

@@ -10,6 +10,7 @@ import 'package:masti_adda_app/core/data/exception/app_exception.dart';
 import 'package:masti_adda_app/core/data/network/network_api_service.dart';
 import 'package:masti_adda_app/core/services/storage_service.dart';
 import 'package:masti_adda_app/features/home/controllers/ai_reels_controller.dart';
+import 'package:masti_adda_app/features/profile/controllers/delete_account_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/help_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
@@ -678,14 +679,42 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
             title: 'Refund Policy',
             onTap: () => _openLegalModal('refund-policy', 'Refund Policy'),
           ),
-          _ProfileListTile(
-            icon: Icons.delete_forever_outlined,
-            title: 'Delete Account',
-            iconColor: Colors.redAccent,
-            textColor: Colors.redAccent,
-            showDivider: false,
-            onTap: () => Get.toNamed(WebRoutes.deleteAccount),
-          ),
+          Obx(() {
+            final delCtrl = Get.isRegistered<DeleteAccountController>()
+                ? Get.find<DeleteAccountController>()
+                : Get.put(DeleteAccountController());
+            final hasPending = delCtrl.hasPendingRequest;
+            return _ProfileListTile(
+              icon: Icons.delete_forever_outlined,
+              title: 'Delete Account',
+              iconColor: Colors.redAccent,
+              textColor: Colors.redAccent,
+              showDivider: false,
+              trailingWidget: hasPending
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.orange.withOpacity(0.6),
+                        ),
+                      ),
+                      child: Text(
+                        'Pending',
+                        style: text11(
+                          color: Colors.orange,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : null,
+              onTap: () => Get.toNamed(WebRoutes.deleteAccount),
+            );
+          }),
         ],
       ),
     );
@@ -887,7 +916,7 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
 
   void _openShareModal() {
     const String shareText =
-        '🎬 Watch the best movies, web series, audio stories, and exclusive micro dramas on Masti Adda OTT!\n\n✨ Visit: https://mastiadda.com\n📲 Download App: https://play.google.com/store/apps/details?id=com.kritidigitalsolutions.golidoli';
+        '🎬 Watch the best movies, web series, audio stories, and exclusive micro dramas on Masti Adda OTT!\n\n✨ Visit: https://mastiadda.com\n📲 Download App: https://play.google.com/store/apps/details?id=com.mastiadda.app';
     const String shareUrl = 'https://mastiadda.com';
     bool isCopied = false;
 
@@ -2135,6 +2164,7 @@ class _ProfileListTile extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? trailingText;
+  final Widget? trailingWidget;
   final VoidCallback onTap;
   final bool showDivider;
   final Color? iconColor;
@@ -2145,6 +2175,7 @@ class _ProfileListTile extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.trailingText,
+    this.trailingWidget,
     this.showDivider = true,
     this.iconColor,
     this.textColor,
@@ -2164,7 +2195,10 @@ class _ProfileListTile extends StatelessWidget {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (trailingText != null) ...[
+              if (trailingWidget != null) ...[
+                trailingWidget!,
+                const SizedBox(width: 6),
+              ] else if (trailingText != null) ...[
                 Text(
                   trailingText!,
                   style: text13(color: AppColors.secondaryTextColor),

@@ -1,3 +1,5 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
@@ -26,7 +28,9 @@ class _WebSeriesListingScreenState extends State<WebSeriesListingScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = Get.find<SeriesController>();
+    _controller = Get.isRegistered<SeriesController>()
+        ? Get.find<SeriesController>()
+        : Get.put(SeriesController());
     final args = Get.arguments;
     if (args is Map) {
       final initialCategory = args['category']?.toString() ??
@@ -447,20 +451,51 @@ class _WebSeriesListingScreenState extends State<WebSeriesListingScreen> {
           fit: StackFit.expand,
           children: [
             img.isNotEmpty
-                ? Image.network(
-                    img,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: AppColors.cardColor,
-                      child: const Center(
-                        child: Icon(
-                          Icons.tv_rounded,
-                          color: AppColors.hintTextColor,
-                          size: 32,
+                ? (kIsWeb
+                    ? Image.network(
+                        img,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: Icon(
+                              Icons.tv_rounded,
+                              color: AppColors.hintTextColor,
+                              size: 32,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  )
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: img,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 350,
+                        memCacheHeight: 520,
+                        fadeInDuration: const Duration(milliseconds: 150),
+                        placeholder: (_, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primaryColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (_, _, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: Icon(
+                              Icons.tv_rounded,
+                              color: AppColors.hintTextColor,
+                              size: 32,
+                            ),
+                          ),
+                        ),
+                      ))
                 : Container(
                     color: AppColors.cardColor,
                     child: const Center(
@@ -494,33 +529,54 @@ class _WebSeriesListingScreenState extends State<WebSeriesListingScreen> {
                   ),
                 ),
               ),
-            // Premium badge (Uncomment if needed in future):
-            /*
-            if (item.isPremium)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+            // Premium or Free badge
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  gradient: item.isPremium
+                      ? const LinearGradient(
+                          colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                        )
+                      : const LinearGradient(
+                          colors: [Color(0xFF00C853), Color(0xFF009624)],
+                        ),
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
                     ),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'PREMIUM',
-                    style: text8(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (item.isPremium) ...[
+                      const Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 9,
+                        color: Colors.black,
+                      ),
+                      const SizedBox(width: 2),
+                    ],
+                    Text(
+                      item.isPremium ? 'PREMIUM' : 'FREE',
+                      style: text8(
+                        color: item.isPremium ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            */
+            ),
             // Bottom Title overlay
             Positioned(
               bottom: 0,

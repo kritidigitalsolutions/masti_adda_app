@@ -1,3 +1,5 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
@@ -480,13 +482,26 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
               child: Stack(
                 children: [
                   posterUrl.isNotEmpty
-                      ? Image.network(
-                          posterUrl,
-                          height: 105,
-                          width: 180,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _fallbackThumbnail(),
-                        )
+                      ? (kIsWeb
+                          ? Image.network(
+                              posterUrl,
+                              height: 105,
+                              width: 180,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _fallbackThumbnail(),
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: posterUrl,
+                              height: 105,
+                              width: 180,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 400,
+                              memCacheHeight: 240,
+                              fadeInDuration:
+                                  const Duration(milliseconds: 150),
+                              placeholder: (_, _) => _fallbackThumbnail(),
+                              errorWidget: (_, _, _) => _fallbackThumbnail(),
+                            ))
                       : _fallbackThumbnail(),
 
                   // Dark gradient at bottom
@@ -709,20 +724,62 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.network(
-              posterUrl,
-              fit: BoxFit.fill,
-              errorBuilder: (_, _, _) => Container(
-                color: AppColors.cardColor,
-                child: const Center(
-                  child: Icon(
-                    Icons.movie_outlined,
-                    color: AppColors.hintTextColor,
-                    size: 32,
+            posterUrl.isNotEmpty
+                ? (kIsWeb
+                    ? Image.network(
+                        posterUrl,
+                        fit: BoxFit.fill,
+                        errorBuilder: (_, _, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: Icon(
+                              Icons.movie_outlined,
+                              color: AppColors.hintTextColor,
+                              size: 32,
+                            ),
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: posterUrl,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 350,
+                        memCacheHeight: 520,
+                        fadeInDuration: const Duration(milliseconds: 150),
+                        placeholder: (_, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primaryColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (_, _, _) => Container(
+                          color: AppColors.cardColor,
+                          child: const Center(
+                            child: Icon(
+                              Icons.movie_outlined,
+                              color: AppColors.hintTextColor,
+                              size: 32,
+                            ),
+                          ),
+                        ),
+                      ))
+                : Container(
+                    color: AppColors.cardColor,
+                    child: const Center(
+                      child: Icon(
+                        Icons.movie_outlined,
+                        color: AppColors.hintTextColor,
+                        size: 32,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
             // Coming soon badge
             if (drama.isComingSoon)
               Positioned(
@@ -746,33 +803,54 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
                   ),
                 ),
               ),
-            // Premium badge (Uncomment if needed in future):
-            /*
-            if (drama.isPremium)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+            // Premium or Free badge
+            Positioned(
+              top: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  gradient: drama.isPremium
+                      ? const LinearGradient(
+                          colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                        )
+                      : const LinearGradient(
+                          colors: [Color(0xFF00C853), Color(0xFF009624)],
+                        ),
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
                     ),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    'PREMIUM',
-                    style: text8(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (drama.isPremium) ...[
+                      const Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 9,
+                        color: Colors.black,
+                      ),
+                      const SizedBox(width: 2),
+                    ],
+                    Text(
+                      drama.isPremium ? 'PREMIUM' : 'FREE',
+                      style: text8(
+                        color: drama.isPremium ? Colors.black : Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            */
+            ),
             // Gradient overlay
             Positioned(
               bottom: 0,

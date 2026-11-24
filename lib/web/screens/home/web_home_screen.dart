@@ -8,6 +8,7 @@ import 'package:masti_adda_app/web/utils/web_responsive.dart';
 import 'package:masti_adda_app/web/widgets/web_content_card.dart';
 import 'package:masti_adda_app/web/widgets/web_content_section.dart';
 import 'package:masti_adda_app/web/widgets/web_hero_carousel.dart';
+import 'package:masti_adda_app/web/widgets/web_shimmer.dart';
 
 class WebHomeScreen extends StatefulWidget {
   const WebHomeScreen({super.key});
@@ -58,12 +59,11 @@ class _WebHomeScreenState extends State<WebHomeScreen> {
                 children: [
                   if (_controller.isSectionsLoading.value &&
                       _controller.sections.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.primaryColor,
-                        ),
+                    ...List.generate(
+                      3,
+                      (_) => const Padding(
+                        padding: EdgeInsets.only(bottom: 30),
+                        child: WebShimmerSection(),
                       ),
                     ),
 

@@ -170,8 +170,7 @@ class _MicroDramaPlayerScreenState extends State<MicroDramaPlayerScreen> {
             initialPositionSeconds: isInitialItem
                 ? widget.initialPositionSeconds
                 : null,
-            onEpisodeComplete: () =>
-                _onEpisodeComplete(index, episodes.length),
+            onEpisodeComplete: () => _onEpisodeComplete(index, episodes.length),
           );
         },
       ),
@@ -200,7 +199,9 @@ class _MicroDramaPlayerScreenState extends State<MicroDramaPlayerScreen> {
                   child: AppBackButton(isOverlay: true),
                 ),
                 Center(
-                  child: CircularProgressIndicator(color: AppColors.accentColor),
+                  child: CircularProgressIndicator(
+                    color: AppColors.accentColor,
+                  ),
                 ),
               ],
             ),
@@ -210,13 +211,17 @@ class _MicroDramaPlayerScreenState extends State<MicroDramaPlayerScreen> {
         if (_controller.episodeDetailStatus.value == Status.error ||
             _controller.episodeDetail.value == null) {
           final downloaded = AppDownloadService.to.microDramaDownloads
-              .where((d) =>
-                  d.extra['dramaId']?.toString() == widget.dramaId ||
-                  d.id == widget.dramaId)
+              .where(
+                (d) =>
+                    d.extra['dramaId']?.toString() == widget.dramaId ||
+                    d.id == widget.dramaId,
+              )
               .toList();
 
           if (downloaded.isNotEmpty) {
-            downloaded.sort((a, b) => a.episodeNumber.compareTo(b.episodeNumber));
+            downloaded.sort(
+              (a, b) => a.episodeNumber.compareTo(b.episodeNumber),
+            );
             final offline = downloaded.map((d) {
               return MicroDramaEpisode(
                 id: d.id,
@@ -252,7 +257,11 @@ class _MicroDramaPlayerScreenState extends State<MicroDramaPlayerScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 48,
+                        color: Colors.red,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         'Failed to load episodes',
@@ -563,10 +572,19 @@ class _DramaReelItemState extends State<_DramaReelItem> {
           // ── Video player or loader ─────────────────────────────────────
           Obx(() {
             if (isInitialized.value) {
-              return Center(
-                child: AspectRatio(
-                  aspectRatio: _vpc.value.aspectRatio,
-                  child: VideoPlayer(_vpc),
+              return SizedBox.expand(
+                child: FittedBox(
+                  fit: BoxFit.fill,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: _vpc.value.size.width > 0
+                        ? _vpc.value.size.width
+                        : 9,
+                    height: _vpc.value.size.height > 0
+                        ? _vpc.value.size.height
+                        : 16,
+                    child: VideoPlayer(_vpc),
+                  ),
                 ),
               );
             }
@@ -625,13 +643,13 @@ class _DramaReelItemState extends State<_DramaReelItem> {
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
-                    AppBackButton(
-                      isOverlay: true,
-                      onPressed: widget.onBack,
-                    ),
+                    AppBackButton(isOverlay: true, onPressed: widget.onBack),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Obx(
@@ -731,7 +749,8 @@ class _DramaReelItemState extends State<_DramaReelItem> {
                                   ?.dramaDetail
                                   .value
                                   ?.microdrama;
-                              final isEpPrem = widget.episode.isPremium ||
+                              final isEpPrem =
+                                  widget.episode.isPremium ||
                                   widget.episode.isLocked ||
                                   (drama?.isPremium ?? false);
 

@@ -78,14 +78,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
       if (!mounted) return;
 
       if (_rating >= 4) {
-        final storeUrl = Uri.parse(
-          "https://play.google.com/store/apps/details?id=com.kritidigitalsolutions.golidoli",
-        );
-        try {
-          if (await canLaunchUrl(storeUrl)) {
-            await launchUrl(storeUrl, mode: LaunchMode.externalApplication);
-          }
-        } catch (_) {}
+        await _openPlayStoreDirectly();
       }
 
       Get.back();
@@ -414,8 +407,40 @@ class _RateAppScreenState extends State<RateAppScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: _openPlayStoreDirectly,
+            icon: const Icon(
+              Icons.shop_two_outlined,
+              size: 16,
+              color: AppColors.secondaryTextColor,
+            ),
+            label: Text(
+              'Rate directly on Google Play Store',
+              style: text12(color: AppColors.secondaryTextColor),
+            ),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _openPlayStoreDirectly() async {
+    final storeUrl = Uri.parse(
+      "https://play.google.com/store/apps/details?id=com.mastiadda.app",
+    );
+    try {
+      final marketUrl =
+          Uri.parse("market://details?id=com.mastiadda.app");
+      if (await canLaunchUrl(marketUrl)) {
+        await launchUrl(marketUrl, mode: LaunchMode.externalApplication);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if (await canLaunchUrl(storeUrl)) {
+        await launchUrl(storeUrl, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {}
   }
 }

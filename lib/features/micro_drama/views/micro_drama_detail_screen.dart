@@ -1204,10 +1204,10 @@ class _MicroDramaDetailScreenState extends State<MicroDramaDetailScreen> {
   // ── Callbacks ──────────────────────────────────────────────────────────────
 
   // "Start Watching" begins from Episode 1 (index 0)
-  void _onStartWatching() {
+  void _onStartWatching() async {
     final drama = _controller.dramaDetail.value?.microdrama;
     final isDramaPremium = drama?.isPremium ?? false;
-    if (checkPlayable(
+    if (await checkPlayable(
       context,
       isPremium: isDramaPremium,
       title: drama?.title,
@@ -1218,7 +1218,7 @@ class _MicroDramaDetailScreenState extends State<MicroDramaDetailScreen> {
 
   // Tapping a specific episode chip both highlights it and opens the
   // player starting exactly at that episode.
-  void _onEpisodeTap(int index, bool isLocked) {
+  void _onEpisodeTap(int index, bool isLocked) async {
     selectedEpisode.value = index;
 
     final drama = _controller.dramaDetail.value?.microdrama;
@@ -1226,10 +1226,11 @@ class _MicroDramaDetailScreenState extends State<MicroDramaDetailScreen> {
     final requiresSub = isDramaPremium || isLocked;
 
     if (requiresSub) {
-      if (checkPlayable(context, isPremium: true, title: drama?.title)) {
+      if (await checkPlayable(context, isPremium: true, title: drama?.title)) {
         _openPlayer(initialIndex: index);
       }
     } else {
+      await checkPlayable(context, isPremium: false, title: drama?.title);
       _openPlayer(initialIndex: index);
     }
   }

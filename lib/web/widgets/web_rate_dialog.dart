@@ -83,7 +83,7 @@ class _WebRateDialogState extends State<WebRateDialog> {
       // For 4 or 5 stars, also offer opening Play Store link if desired
       if (_selectedRating >= 4) {
         final storeUrl = Uri.parse(
-          "https://play.google.com/store/apps/details?id=com.kritidigitalsolutions.golidoli",
+          "https://play.google.com/store/apps/details?id=com.mastiadda.app",
         );
         try {
           if (await canLaunchUrl(storeUrl)) {

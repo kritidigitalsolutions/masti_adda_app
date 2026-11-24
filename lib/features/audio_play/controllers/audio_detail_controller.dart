@@ -127,13 +127,13 @@ class AudioDetailController extends GetxController {
     showFullDescription.value = !showFullDescription.value;
   }
 
-  void onPlayNow(BuildContext context) {
+  void onPlayNow(BuildContext context) async {
     final current = story.value;
     if (current == null) return;
 
     if (current.episodes.isNotEmpty) {
       final firstEp = current.episodes.first;
-      if (!checkPlayable(context, isPremium: firstEp.isPremium, title: firstEp.title)) {
+      if (!await checkPlayable(context, isPremium: firstEp.isPremium, title: firstEp.title)) {
         return;
       }
       Get.toNamed(
@@ -156,12 +156,12 @@ class AudioDetailController extends GetxController {
     }
   }
 
-  void playEpisode(BuildContext context, int index) {
+  void playEpisode(BuildContext context, int index) async {
     final current = story.value;
     if (current == null || index >= current.episodes.length) return;
 
     final ep = current.episodes[index];
-    if (!checkPlayable(context, isPremium: ep.isPremium, title: ep.title)) {
+    if (!await checkPlayable(context, isPremium: ep.isPremium, title: ep.title)) {
       return;
     }
 

@@ -1,4 +1,6 @@
 import 'package:carousel_slider/carousel_slider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
@@ -68,10 +70,36 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
-    _movieController.fetchAllMovies();
+    _movieController.fetchAllMovies().then((_) {
+      if (mounted && !kIsWeb) {
+        for (final m in _movieController.allMovies.take(8)) {
+          final raw = m.poster.isNotEmpty ? m.poster : m.banner;
+          final url = formatMediaUrl(raw);
+          if (url.isNotEmpty) {
+            precacheImage(
+              CachedNetworkImageProvider(url, maxWidth: 350),
+              context,
+            );
+          }
+        }
+      }
+    });
     _seriesController.fetchAllSeries();
     _microDramaController.fetchAllMicroDrama();
-    _homeController.fetchHomeBanners();
+    _homeController.fetchHomeBanners().then((_) {
+      if (mounted && !kIsWeb) {
+        for (final b in _homeController.banners.take(4)) {
+          final raw = b.banner ?? b.content?.banner ?? b.content?.poster ?? '';
+          final url = formatMediaUrl(raw);
+          if (url.isNotEmpty) {
+            precacheImage(
+              CachedNetworkImageProvider(url, maxWidth: 1080),
+              context,
+            );
+          }
+        }
+      }
+    });
     _homeController.fetchCategories();
     _cwController = Get.isRegistered<ContinueWatchingController>()
         ? Get.find<ContinueWatchingController>()
@@ -79,6 +107,13 @@ class _HomeTabState extends State<HomeTab> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _cwController.fetchForHome();
       _watchlistController.fetchWatchlist();
+      _fetchProfileController.fetchProfile();
+      if (Get.isRegistered<SubscriptionStatusController>()) {
+        Get.find<SubscriptionStatusController>().checkStatus();
+      }
+      if (Get.isRegistered<NotificationService>()) {
+        NotificationService.to.uploadToken();
+      }
     });
   }
 
@@ -331,11 +366,22 @@ class _HomeTabState extends State<HomeTab> {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: hasImage
-                        ? Image.network(
-                            userImg,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _avatarInitial(initial),
-                          )
+                        ? (kIsWeb
+                            ? Image.network(
+                                userImg,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    _avatarInitial(initial),
+                              )
+                            : CachedNetworkImage(
+                                imageUrl: userImg,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 100,
+                                memCacheHeight: 100,
+                                placeholder: (_, _) => _avatarInitial(initial),
+                                errorWidget: (_, _, _) =>
+                                    _avatarInitial(initial),
+                              ))
                         : _avatarInitial(initial),
                   ),
                 );
@@ -522,20 +568,51 @@ class _HomeTabState extends State<HomeTab> {
                       children: [
                         // Background image
                         if (imageUrl.isNotEmpty)
-                          Image.network(
-                            imageUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: AppColors.cardColor,
-                              child: const Center(
-                                child: Icon(
-                                  Icons.movie_outlined,
-                                  color: AppColors.hintTextColor,
-                                  size: 40,
-                                ),
-                              ),
-                            ),
-                          )
+                          kIsWeb
+                              ? Image.network(
+                                  imageUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: AppColors.cardColor,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.movie_outlined,
+                                        color: AppColors.hintTextColor,
+                                        size: 40,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : CachedNetworkImage(
+                                  imageUrl: imageUrl,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 1080,
+                                  fadeInDuration:
+                                      const Duration(milliseconds: 150),
+                                  placeholder: (_, _) => Container(
+                                    color: AppColors.cardColor,
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: AppColors.primaryColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  errorWidget: (_, _, _) => Container(
+                                    color: AppColors.cardColor,
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.movie_outlined,
+                                        color: AppColors.hintTextColor,
+                                        size: 40,
+                                      ),
+                                    ),
+                                  ),
+                                )
                         else
                           Container(
                             color: AppColors.cardColor,
@@ -1000,7 +1077,12 @@ class _HomeTabState extends State<HomeTab> {
           _homeController.isCategoriesLoading.value &&
           _homeController.categories.isEmpty;
 
-      if (isMoviesLoading && isSeriesLoading && isCatsLoading) {
+      final isAnyLoading = isMoviesLoading || isSeriesLoading || isCatsLoading;
+      final hasNoContent = _movieController.allMovies.isEmpty &&
+          (_seriesController.allSeries.value?.series.isEmpty ?? true) &&
+          _homeController.categories.isEmpty;
+
+      if (isAnyLoading && hasNoContent) {
         return const HomeFeedShimmer(sectionCount: 3);
       }
 
@@ -1208,7 +1290,7 @@ class _HomeTabState extends State<HomeTab> {
           _homeController.isCategoriesLoading.value &&
           _homeController.categories.isEmpty;
 
-      if (isMoviesLoading && isCatsLoading) {
+      if ((isMoviesLoading || isCatsLoading) && _movieController.allMovies.isEmpty) {
         return const HomeFeedShimmer(
           showContinueWatching: true,
           sectionCount: 2,
@@ -1347,7 +1429,8 @@ class _HomeTabState extends State<HomeTab> {
           _homeController.isCategoriesLoading.value &&
           _homeController.categories.isEmpty;
 
-      if (isSeriesLoading && isCatsLoading) {
+      if ((isSeriesLoading || isCatsLoading) &&
+          (_seriesController.allSeries.value?.series.isEmpty ?? true)) {
         return const HomeFeedShimmer(
           showContinueWatching: true,
           sectionCount: 2,
@@ -1489,7 +1572,9 @@ class _HomeTabState extends State<HomeTab> {
           _homeController.isCategoriesLoading.value &&
           _homeController.categories.isEmpty;
 
-      if (isDramaLoading && isCatsLoading) {
+      if ((isDramaLoading || isCatsLoading) &&
+          (_microDramaController.allMicroDrama.value?.microdramas.isEmpty ??
+              true)) {
         return const HomeFeedShimmer(
           showContinueWatching: true,
           sectionCount: 1,
@@ -1882,13 +1967,26 @@ class _HomeTabState extends State<HomeTab> {
               child: Stack(
                 children: [
                   imageUrl.isNotEmpty
-                      ? Image.network(
-                          imageUrl,
-                          width: 165,
-                          height: 98,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _cwFallback(),
-                        )
+                      ? (kIsWeb
+                          ? Image.network(
+                              imageUrl,
+                              width: 165,
+                              height: 98,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _cwFallback(),
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: imageUrl,
+                              width: 165,
+                              height: 98,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 400,
+                              memCacheHeight: 240,
+                              fadeInDuration:
+                                  const Duration(milliseconds: 150),
+                              placeholder: (_, _) => _cwFallback(),
+                              errorWidget: (_, _, _) => _cwFallback(),
+                            ))
                       : _cwFallback(),
 
                   // Dark subtle gradient
@@ -2183,10 +2281,55 @@ class _HomeTabState extends State<HomeTab> {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      processedUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
+                    if (processedUrl.isNotEmpty)
+                      kIsWeb
+                          ? Image.network(
+                              processedUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                color: AppColors.surfaceColor,
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.movie_outlined,
+                                    color: AppColors.hintTextColor,
+                                    size: 28,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: processedUrl,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 350,
+                              memCacheHeight: 520,
+                              fadeInDuration:
+                                  const Duration(milliseconds: 150),
+                              placeholder: (_, _) => Container(
+                                color: AppColors.surfaceColor,
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.primaryColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              errorWidget: (_, _, _) => Container(
+                                color: AppColors.surfaceColor,
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.movie_outlined,
+                                    color: AppColors.hintTextColor,
+                                    size: 28,
+                                  ),
+                                ),
+                              ),
+                            )
+                    else
+                      Container(
                         color: AppColors.surfaceColor,
                         child: const Center(
                           child: Icon(
@@ -2196,7 +2339,6 @@ class _HomeTabState extends State<HomeTab> {
                           ),
                         ),
                       ),
-                    ),
                     if (type == 'microdrama' || type == 'micro_drama')
                       Positioned(
                         top: 6,
@@ -2242,34 +2384,58 @@ class _HomeTabState extends State<HomeTab> {
                         ),
                       ),
 
-                    // Premium badge (Uncomment if needed in future):
-                    /*
-                    if (item['isPremium'] == true)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                    // Premium / Free badge
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: item['isPremium'] == true
+                              ? const LinearGradient(
+                                  colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                                )
+                              : const LinearGradient(
+                                  colors: [Color(0xFF00C853), Color(0xFF009624)],
+                                ),
+                          borderRadius: BorderRadius.circular(4),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.4),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
                             ),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: const Text(
-                            'PREMIUM',
-                            style: TextStyle(
-                              fontSize: 7.5,
-                              color: Colors.black,
-                              fontWeight: FontWeight.bold,
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (item['isPremium'] == true) ...[
+                              const Icon(
+                                Icons.workspace_premium_rounded,
+                                size: 8,
+                                color: Colors.black,
+                              ),
+                              const SizedBox(width: 2),
+                            ],
+                            Text(
+                              item['isPremium'] == true ? 'PREMIUM' : 'FREE',
+                              style: TextStyle(
+                                fontSize: 7.5,
+                                color: item['isPremium'] == true
+                                    ? Colors.black
+                                    : Colors.white,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.3,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                    */
+                    ),
                   ],
                 ),
               ),

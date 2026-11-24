@@ -45,6 +45,9 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
   bool _isMuted = false;
   bool _showControls = true;
   bool _isFullscreen = true;
+  BoxFit _videoFit = BoxFit.fill; // Defaults to fill so video stretches to fill entire screen without black side bars or cropping
+  String? _fitToastMessage;
+  Timer? _fitToastTimer;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   String _selectedQuality = 'Auto';
@@ -233,6 +236,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
   void dispose() {
     _hideControlsTimer?.cancel();
     _progressTimer?.cancel();
+    _fitToastTimer?.cancel();
     // Save final progress on exit
     _saveProgress();
     _statusWorker?.dispose();
@@ -285,6 +289,30 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
     } else {
       _lockPortrait();
     }
+  }
+
+  void _toggleVideoFit() {
+    setState(() {
+      if (_videoFit == BoxFit.fill) {
+        _videoFit = BoxFit.cover;
+        _fitToastMessage = 'Zoom to Fill (Crop)';
+      } else if (_videoFit == BoxFit.cover) {
+        _videoFit = BoxFit.contain;
+        _fitToastMessage = 'Original (16:9)';
+      } else {
+        _videoFit = BoxFit.fill;
+        _fitToastMessage = 'Full Screen (Fill)';
+      }
+    });
+
+    _fitToastTimer?.cancel();
+    _fitToastTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) {
+        setState(() {
+          _fitToastMessage = null;
+        });
+      }
+    });
   }
 
   void _startHideControlsTimer() {
@@ -412,13 +440,27 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
     return formatMediaUrl(videoUrl);
   }
 
-  void _initializePlayer(String videoUrl) {
+  Future<void> _initializePlayer(String videoUrl) async {
     try {
       final isLocal = isLocalFilePath(videoUrl);
+      String streamUrl = videoUrl;
+      if (!isLocal) {
+        streamUrl = await resolveVideoUrl(videoUrl);
+      }
+
+      if (streamUrl.contains('playlist.m3u8')) {
+        final baseUrl = streamUrl.replaceAll('/playlist.m3u8', '');
+        _qualityUrls['Auto'] = streamUrl;
+        _qualityUrls['1080p'] = '$baseUrl/1080p/video.m3u8';
+        _qualityUrls['720p'] = '$baseUrl/720p/video.m3u8';
+        _qualityUrls['480p'] = '$baseUrl/480p/video.m3u8';
+        _qualityUrls['360p'] = '$baseUrl/360p/video.m3u8';
+      }
+
       if (isLocal) {
-        final cleanPath = videoUrl.startsWith('file://')
-            ? videoUrl.replaceFirst('file://', '')
-            : videoUrl;
+        final cleanPath = streamUrl.startsWith('file://')
+            ? streamUrl.replaceFirst('file://', '')
+            : streamUrl;
         final file = File(cleanPath);
         if (file.existsSync()) {
           _videoController = VideoPlayerController.file(file);
@@ -433,7 +475,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
           return;
         }
       } else {
-        final fullUrl = _getFullUrl(videoUrl);
+        final fullUrl = _getFullUrl(streamUrl);
         _videoController = VideoPlayerController.networkUrl(
           Uri.parse(fullUrl),
           httpHeaders: getVideoPlayerHeaders(fullUrl),
@@ -529,6 +571,9 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
                         onBack: _handleBack,
                         onToggleFullscreen: _toggleFullscreen,
                         isFullscreen: true,
+                        videoFit: _videoFit,
+                        onToggleVideoFit: _toggleVideoFit,
+                        fitToastMessage: _fitToastMessage,
                         isInitialized: _isInitialized,
                         isLoading: _isLoading,
                         errorMessage: _errorMessage,
@@ -563,6 +608,9 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
                                 onBack: _handleBack,
                                 onToggleFullscreen: _toggleFullscreen,
                                 isFullscreen: false,
+                                videoFit: _videoFit,
+                                onToggleVideoFit: _toggleVideoFit,
+                                fitToastMessage: _fitToastMessage,
                                 isInitialized: _isInitialized,
                                 isLoading: _isLoading,
                                 errorMessage: _errorMessage,
@@ -652,6 +700,9 @@ class _PlayerSurface extends StatelessWidget {
   final Future<void> Function() onBack;
   final VoidCallback onToggleFullscreen;
   final bool isFullscreen;
+  final BoxFit videoFit;
+  final VoidCallback onToggleVideoFit;
+  final String? fitToastMessage;
   final bool isInitialized;
   final bool isLoading;
   final String? errorMessage;
@@ -678,6 +729,9 @@ class _PlayerSurface extends StatelessWidget {
     required this.onBack,
     required this.onToggleFullscreen,
     required this.isFullscreen,
+    required this.videoFit,
+    required this.onToggleVideoFit,
+    this.fitToastMessage,
     required this.isInitialized,
     required this.isLoading,
     required this.errorMessage,
@@ -710,11 +764,22 @@ class _PlayerSurface extends StatelessWidget {
           children: [
             if (isInitialized && videoController != null)
               Center(
-                child: AspectRatio(
-                  aspectRatio: videoController!.value.aspectRatio > 0
-                      ? videoController!.value.aspectRatio
-                      : 16 / 9,
-                  child: VideoPlayer(videoController!),
+                child: SizedBox.expand(
+                  child: FittedBox(
+                    fit: videoFit,
+                    clipBehavior: Clip.hardEdge,
+                    child: SizedBox(
+                      width: (videoController!.value.size.width > 0)
+                          ? videoController!.value.size.width
+                          : (videoController!.value.aspectRatio > 0
+                              ? videoController!.value.aspectRatio * 1000
+                              : 1600),
+                      height: (videoController!.value.size.height > 0)
+                          ? videoController!.value.size.height
+                          : 1000,
+                      child: VideoPlayer(videoController!),
+                    ),
+                  ),
                 ),
               )
             else if (isLoading)
@@ -755,6 +820,30 @@ class _PlayerSurface extends StatelessWidget {
                   strokeWidth: 3,
                 ),
               ),
+            if (fitToastMessage != null)
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.primaryColor.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Text(
+                    fitToastMessage!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
             if (showControls && isInitialized)
               _ControlsOverlay(
                 title: title,
@@ -762,6 +851,8 @@ class _PlayerSurface extends StatelessWidget {
                 onBack: onBack,
                 onToggleFullscreen: onToggleFullscreen,
                 isFullscreen: isFullscreen,
+                videoFit: videoFit,
+                onToggleVideoFit: onToggleVideoFit,
                 isPlaying: isPlaying,
                 isMuted: isMuted,
                 position: position,
@@ -789,6 +880,8 @@ class _ControlsOverlay extends StatelessWidget {
   final Future<void> Function() onBack;
   final VoidCallback onToggleFullscreen;
   final bool isFullscreen;
+  final BoxFit videoFit;
+  final VoidCallback onToggleVideoFit;
   final bool isPlaying;
   final bool isMuted;
   final Duration position;
@@ -809,6 +902,8 @@ class _ControlsOverlay extends StatelessWidget {
     required this.onBack,
     required this.onToggleFullscreen,
     required this.isFullscreen,
+    required this.videoFit,
+    required this.onToggleVideoFit,
     required this.isPlaying,
     required this.isMuted,
     required this.position,
@@ -966,6 +1061,14 @@ class _ControlsOverlay extends StatelessWidget {
                         onTap: () => _showQualitySheet(context),
                       ),
                     _SmallAction(
+                      icon: videoFit == BoxFit.cover
+                          ? Icons.fit_screen_rounded
+                          : (videoFit == BoxFit.fill
+                              ? Icons.fullscreen_rounded
+                              : Icons.aspect_ratio_rounded),
+                      onTap: onToggleVideoFit,
+                    ),
+                    _SmallAction(
                       icon: isFullscreen
                           ? Icons.fullscreen_exit_rounded
                           : Icons.fullscreen_rounded,
@@ -985,32 +1088,63 @@ class _ControlsOverlay extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surfaceColor,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Quality', style: text18(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
-              ...qualityUrls.keys.map(
-                (quality) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(quality, style: text14()),
-                  trailing: selectedQuality == quality
-                      ? const Icon(
-                          Icons.check_rounded,
-                          color: AppColors.primaryColor,
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(context);
-                    changeQuality(quality);
-                  },
-                ),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              maxWidth: 460,
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.hintTextColor.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  Text('Quality', style: text16(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  ...qualityUrls.keys.map(
+                    (quality) => ListTile(
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 0,
+                      ),
+                      title: Text(quality, style: text14()),
+                      trailing: selectedQuality == quality
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.primaryColor,
+                              size: 20,
+                            )
+                          : null,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        changeQuality(quality);
+                      },
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

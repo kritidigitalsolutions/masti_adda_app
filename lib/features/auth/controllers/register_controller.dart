@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:get/get_core/src/get_main.dart';
-import 'package:get/get_navigation/src/extension_navigation.dart';
-import 'package:get/get_rx/src/rx_types/rx_types.dart';
-import 'package:get/get_state_manager/src/simple/get_controllers.dart';
-import 'package:get/get_utils/src/get_utils/get_utils.dart';
+import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_images.dart';
+import 'package:masti_adda_app/core/services/firebase_service.dart';
 import 'package:masti_adda_app/features/auth/models/request/user_payload.dart';
 import 'package:masti_adda_app/features/auth/repositories/auth_datasource.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
@@ -99,6 +96,11 @@ class RegistrationController extends GetxController {
   }
 
   void startWatching() {
+    try {
+      if (Get.isRegistered<NotificationService>()) {
+        NotificationService.to.uploadToken();
+      }
+    } catch (_) {}
     Get.offAllNamed(AppRoutes.home);
   }
 
@@ -166,11 +168,21 @@ class RegistrationController extends GetxController {
 
     isCompleteProfileLoading.value = true;
 
+    String? fcmToken;
+    try {
+      if (Get.isRegistered<NotificationService>()) {
+        fcmToken = await NotificationService.to.getFcmToken();
+      }
+    } catch (e) {
+      debugPrint("FCM token fetch error on completeProfile: $e");
+    }
+
     final request = UserPayload(
       phone: phoneController.text.trim(),
       name: nameController.text.trim(),
       email: emailController.text.trim(),
       interests: selectedInterestLabels,
+      fcmToken: fcmToken,
     );
     debugPrint("Complete Profile Request: ${request.toJson()}");
 
@@ -180,6 +192,15 @@ class RegistrationController extends GetxController {
 
     if (!success) {
       Get.snackbar("Error", "Something went wrong");
+    } else {
+      // Sync FCM token upon registration / profile completion
+      try {
+        if (Get.isRegistered<NotificationService>()) {
+          await NotificationService.to.uploadToken();
+        }
+      } catch (e) {
+        debugPrint("FCM upload error on completeProfile: $e");
+      }
     }
 
     return success;

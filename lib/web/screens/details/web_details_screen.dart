@@ -7,6 +7,7 @@ import 'package:masti_adda_app/features/micro_drama/models/episode_detail_respon
 import 'package:masti_adda_app/features/micro_drama/models/micro_drama_detail_response.dart';
 import 'package:masti_adda_app/features/movie/models/MovieModel.dart';
 import 'package:masti_adda_app/features/movie/repositories/movie_datasource.dart';
+import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/web_series/datasource/series_datasource.dart';
 import 'package:masti_adda_app/features/web_series/model/SeriesModel.dart';
 import 'package:masti_adda_app/features/web_series/model/episode_response.dart';
@@ -118,7 +119,8 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
 
           // Fetch related dramas
           final allDramas = await _dramaDatasource.allMicroDrama(limit: 10);
-          _relatedItems = allDramas?.microdramas
+          _relatedItems =
+              allDramas?.microdramas
                   .where((d) => d.id != _id)
                   .take(6)
                   .toList() ??
@@ -135,10 +137,8 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
 
           // Fetch related series
           final allSeries = await _seriesDatasource.allSeries(limit: 10);
-          _relatedItems = allSeries?.series
-                  .where((s) => s.id != _id)
-                  .take(6)
-                  .toList() ??
+          _relatedItems =
+              allSeries?.series.where((s) => s.id != _id).take(6).toList() ??
               [];
         } else {
           _errorMessage = 'Series not found';
@@ -150,8 +150,7 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
           _movie = movieRes;
           // Fetch related movies
           final allMovies = await _movieDatasource.allMovie(limit: 10);
-          _relatedItems =
-              allMovies.where((m) => m.id != _id).take(6).toList();
+          _relatedItems = allMovies.where((m) => m.id != _id).take(6).toList();
         } else {
           _errorMessage = 'Movie not found';
         }
@@ -179,6 +178,10 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
     } else if (_drama != null) {
       isPremiumContent = _drama!.isPremium;
       title = episodeTitle ?? _drama!.title;
+    }
+
+    if (Get.isRegistered<ProfileController>()) {
+      Get.find<ProfileController>().fetchProfile();
     }
 
     WebAuthGuard.requireAuthAndSubscription(
@@ -226,14 +229,15 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
             'contentId': contentId,
             'episodeId': epId,
             'title': title,
-            'dramaTitle': _drama?.title ?? (_series?.title ?? _movie?.title ?? title),
+            'dramaTitle':
+                _drama?.title ?? (_series?.title ?? _movie?.title ?? title),
             'poster': _drama?.poster.isNotEmpty == true
                 ? _drama!.poster
                 : (_drama?.banner.isNotEmpty == true
-                    ? _drama!.banner
-                    : (_series?.poster.isNotEmpty == true
-                        ? _series!.poster
-                        : (_movie?.poster ?? ''))),
+                      ? _drama!.banner
+                      : (_series?.poster.isNotEmpty == true
+                            ? _series!.poster
+                            : (_movie?.poster ?? ''))),
             'videoUrl': targetVideo,
             'type': _type,
             'isPremium': isPremiumContent,
@@ -274,10 +278,10 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
         'poster': _drama?.poster.isNotEmpty == true
             ? _drama!.poster
             : (_drama?.banner.isNotEmpty == true
-                ? _drama!.banner
-                : (_series?.poster.isNotEmpty == true
-                    ? _series!.poster
-                    : (_movie?.poster ?? ''))),
+                  ? _drama!.banner
+                  : (_series?.poster.isNotEmpty == true
+                        ? _series!.poster
+                        : (_movie?.poster ?? ''))),
         'videoUrl': trailer.trim(),
         'type': _type,
         'isPremium': false,
@@ -343,8 +347,11 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.star_rounded,
-                      color: Color(0xFFFFC107), size: 18),
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFC107),
+                    size: 18,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     rating.toStringAsFixed(1),
@@ -401,20 +408,18 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
             runSpacing: 6,
             children: genres.map((g) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.15),
-                  ),
+                  border: Border.all(color: Colors.white.withOpacity(0.15)),
                 ),
                 child: Text(
                   g.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
                 ),
               );
             }).toList(),
@@ -511,8 +516,11 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 100.0),
             child: Column(
               children: [
-                const Icon(Icons.error_outline_rounded,
-                    color: AppColors.primaryPink, size: 60),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.primaryPink,
+                  size: 60,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   _errorMessage,
@@ -524,7 +532,10 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryPink,
                   ),
-                  child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                  child: const Text(
+                    'Retry',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ],
             ),
@@ -595,12 +606,17 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                     imageUrl: formatMediaUrl(backdropImage),
                     fit: BoxFit.fill,
                     alignment: Alignment.topCenter,
-                    placeholder: (_, __) => Container(color: AppColors.surfaceColor),
-                    errorWidget: (_, __, ___) => Container(color: AppColors.surfaceColor),
+                    placeholder: (_, __) =>
+                        Container(color: AppColors.surfaceColor),
+                    errorWidget: (_, __, ___) =>
+                        Container(color: AppColors.surfaceColor),
                   ),
                 )
               else
-                Container(height: isMobile ? 480 : 520, color: AppColors.surfaceColor),
+                Container(
+                  height: isMobile ? 480 : 520,
+                  color: AppColors.surfaceColor,
+                ),
 
               // Gradient Overlay into page background
               Positioned.fill(
@@ -635,7 +651,10 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                       }
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withOpacity(0.65),
                         borderRadius: BorderRadius.circular(20),
@@ -647,7 +666,11 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                          Icon(
+                            Icons.arrow_back_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Back',
@@ -791,7 +814,9 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final ep = _seriesEpisodes[index];
-                      final epThumb = ep.thumbnail.isNotEmpty ? ep.thumbnail : posterUrl;
+                      final epThumb = ep.thumbnail.isNotEmpty
+                          ? ep.thumbnail
+                          : posterUrl;
 
                       return MouseRegion(
                         cursor: SystemMouseCursors.click,
@@ -846,7 +871,8 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                                 // Episode Info
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Episode ${ep.episodeNumber}: ${ep.title}',
@@ -930,7 +956,9 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                           child: Container(
                             width: 140,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 14),
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.surfaceColor,
                               borderRadius: BorderRadius.circular(10),
@@ -940,8 +968,11 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                             ),
                             child: Column(
                               children: [
-                                const Icon(Icons.play_circle_outline_rounded,
-                                    color: AppColors.primaryPink, size: 28),
+                                const Icon(
+                                  Icons.play_circle_outline_rounded,
+                                  color: AppColors.primaryPink,
+                                  size: 28,
+                                ),
                                 const SizedBox(height: 8),
                                 Text(
                                   'Ep. ${ep.episodeNumber}',
@@ -982,8 +1013,11 @@ class _WebDetailsScreenState extends State<WebDetailsScreen> {
                         final item = _relatedItems[index];
                         final relId = (item.id ?? '').toString();
                         final relTitle = (item.title ?? '').toString();
-                        final relPoster = (item.poster ?? item.banner ?? '').toString();
-                        final relRating = (item.rating is num) ? (item.rating as num).toDouble() : null;
+                        final relPoster = (item.poster ?? item.banner ?? '')
+                            .toString();
+                        final relRating = (item.rating is num)
+                            ? (item.rating as num).toDouble()
+                            : null;
 
                         return WebContentCard(
                           id: relId,

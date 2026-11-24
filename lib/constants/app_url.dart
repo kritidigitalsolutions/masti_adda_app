@@ -1,5 +1,5 @@
 class AppUrl {
-  // static const String baseUrl = 'http://192.168.1.14:5000';
+  // static const String baseUrl = 'http://192.168.1.29:5000';
   static const String baseUrl = 'https://api.mastiadda.in';
   // static const String webBaseUrl = 'http://192.168.1.2:3000';
   // static const String webBaseUrl = 'http://192.168.1.2:5000';
@@ -43,6 +43,12 @@ class AppUrl {
   static String paymentStatus(String txnId) =>
       "$baseUrl/api/payment/status/$txnId";
   static const String subscriptionStatus = "$baseUrl/api/subscription/status";
+
+  // Account Deletion Request APIs
+  static const String deleteAccountRequest =
+      "$baseUrl/api/user/delete-account-request";
+  static const String deleteAccountStatus =
+      "$baseUrl/api/user/delete-account-request/status";
 
   static const String webSubscription = "$webBaseUrl/subscription";
 

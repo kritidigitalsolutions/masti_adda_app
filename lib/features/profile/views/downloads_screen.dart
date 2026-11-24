@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/core/services/app_download_service.dart';
+import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
+import 'package:masti_adda_app/features/movie/controllers/movie_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/widgets/profile_page_scaffold.dart';
+import 'package:masti_adda_app/features/web_series/controllers/series_controller.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
 import 'package:masti_adda_app/shared/widgets/shimmer/shimmer.dart';
 import 'package:masti_adda_app/utils/helpers.dart';
@@ -72,7 +75,7 @@ class DownloadsScreen extends StatelessWidget {
           final items = controller.filteredDownloads;
 
           if (items.isEmpty) {
-            return _buildEmptyState(controller.selectedCategory.value);
+            return _buildEmptyState(context, controller.selectedCategory.value);
           }
 
           return Column(
@@ -123,7 +126,7 @@ class DownloadsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(String category) {
+  Widget _buildEmptyState(BuildContext context, String category) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 20),
       child: Column(
@@ -155,13 +158,7 @@ class DownloadsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           ElevatedButton.icon(
-            onPressed: () {
-              if (category == 'Audio') {
-                Get.toNamed(AppRoutes.audioStories);
-              } else {
-                Get.toNamed(AppRoutes.home);
-              }
-            },
+            onPressed: () => _onExplore(context, category),
             icon: const Icon(
               Icons.explore_rounded,
               color: AppColors.black,
@@ -185,6 +182,44 @@ class DownloadsScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  void _onExplore(BuildContext context, String category) {
+    switch (category) {
+      case 'Audio':
+        Get.toNamed(AppRoutes.audioStories);
+        break;
+      case 'Movies':
+        if (!Get.isRegistered<MovieController>()) {
+          Get.put(MovieController());
+        }
+        Get.toNamed(AppRoutes.movieListing);
+        break;
+      case 'Web Series':
+        if (!Get.isRegistered<SeriesController>()) {
+          Get.put(SeriesController());
+        }
+        Get.toNamed(AppRoutes.webSeries);
+        break;
+      case 'Micro Drama':
+        Get.toNamed(AppRoutes.microDrama);
+        break;
+      case 'All':
+      default:
+        _redirectToHome(context);
+        break;
+    }
+  }
+
+  void _redirectToHome(BuildContext context) {
+    if (Get.isRegistered<HomeController>()) {
+      Get.find<HomeController>().changeTab(0);
+    }
+    if (Navigator.of(context).canPop()) {
+      Get.until((route) => route.settings.name == AppRoutes.home || route.isFirst);
+    } else {
+      Get.offAllNamed(AppRoutes.home);
+    }
   }
 
   void _confirmDelete(BuildContext context, DownloadedMediaItem item) {

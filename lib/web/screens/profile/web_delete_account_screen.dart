@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/core/services/storage_service.dart';
+import 'package:masti_adda_app/features/profile/models/delete_account_model.dart';
+import 'package:masti_adda_app/features/profile/repositories/delete_account_datasource.dart';
+import 'package:masti_adda_app/utils/date_utils.dart';
 import 'package:masti_adda_app/utils/text_style.dart';
 import 'package:masti_adda_app/web/layouts/web_main_layout.dart';
 import 'package:masti_adda_app/web/routes/web_routes.dart';
@@ -15,22 +18,50 @@ class WebDeleteAccountScreen extends StatefulWidget {
 }
 
 class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
+  final DeleteAccountDatasource _datasource = DeleteAccountDatasource();
   String? _selectedReason = 'Privacy Concerns';
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _feedbackController = TextEditingController();
   bool _isConfirmed = false;
+  bool _isSubmitting = false;
+  DeleteAccountData? _existingRequest;
 
   final List<String> _reasons = [
     'Privacy Concerns',
-    'No Longer Using',
-    'Too Expensive',
-    'Found Alternative',
     'Security Concerns',
-    'Accidental Submission',
-    'App Performance',
-    'Billing Dispute',
+    'Too Many Ads',
+    'Found an Alternative',
+    'Not Using App',
+    'Technical Issues',
     'Other',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _checkStatus();
+  }
+
+  Future<void> _checkStatus() async {
+    try {
+      final user = await StorageService.getUser();
+      if (mounted &&
+          user != null &&
+          user.phone != null &&
+          user.phone!.isNotEmpty) {
+        if (_phoneController.text.isEmpty) {
+          _phoneController.text = user.phone!;
+        }
+      }
+    } catch (_) {}
+
+    final status = await _datasource.getDeletionStatus();
+    if (mounted && status != null) {
+      setState(() {
+        _existingRequest = status;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -77,11 +108,18 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
         ),
         title: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 28),
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: Colors.redAccent,
+              size: 28,
+            ),
             const SizedBox(width: 12),
             Text(
               'Confirm Deletion',
-              style: text18(fontWeight: FontWeight.bold, color: AppColors.white),
+              style: text18(
+                fontWeight: FontWeight.bold,
+                color: AppColors.white,
+              ),
             ),
           ],
         ),
@@ -94,17 +132,45 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
             onPressed: () => Navigator.of(ctx).pop(),
             child: Text(
               'Cancel',
-              style: text14(color: AppColors.secondaryTextColor, fontWeight: FontWeight.w600),
+              style: text14(
+                color: AppColors.secondaryTextColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
-              _showSuccessDialog();
+              setState(() => _isSubmitting = true);
+              final payload = DeleteAccountPayload(
+                reason: _selectedReason ?? 'Other',
+                comments: _feedbackController.text.trim(),
+              );
+              final res = await _datasource.submitDeleteRequest(payload);
+              setState(() => _isSubmitting = false);
+
+              if (res.success) {
+                _showSuccessDialog(res.message);
+              } else {
+                Get.snackbar(
+                  'Notice',
+                  res.message.isNotEmpty
+                      ? res.message
+                      : 'You already have a pending account deletion request under review.',
+                  backgroundColor: Colors.red.withOpacity(0.8),
+                  colorText: Colors.white,
+                  snackPosition: SnackPosition.BOTTOM,
+                  margin: const EdgeInsets.all(20),
+                  maxWidth: 500,
+                );
+                await _checkStatus();
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               'Yes, Delete',
@@ -116,7 +182,7 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
     );
   }
 
-  void _showSuccessDialog() {
+  void _showSuccessDialog(String? message) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -128,11 +194,18 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
         ),
         title: Row(
           children: [
-            const Icon(Icons.check_circle_outline_rounded, color: Colors.greenAccent, size: 28),
+            const Icon(
+              Icons.check_circle_outline_rounded,
+              color: Colors.greenAccent,
+              size: 28,
+            ),
             const SizedBox(width: 12),
             Text(
               'Request Submitted',
-              style: text18(fontWeight: FontWeight.bold, color: AppColors.white),
+              style: text18(
+                fontWeight: FontWeight.bold,
+                color: AppColors.white,
+              ),
             ),
           ],
         ),
@@ -141,8 +214,14 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your account will be deleted in 24 - 48 hours. Thank you for consideration. After this you will not be able to use this app. Thanks.',
-              style: appTextStyle(fontSize: 14, color: AppColors.secondaryTextColor, height: 1.5),
+              message != null && message.isNotEmpty
+                  ? message
+                  : 'Your account deletion request has been submitted successfully. Our team will process it shortly.',
+              style: appTextStyle(
+                fontSize: 14,
+                color: AppColors.secondaryTextColor,
+                height: 1.5,
+              ),
             ),
           ],
         ),
@@ -155,7 +234,9 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primaryPink,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               'OK / Logout',
@@ -201,7 +282,11 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                 Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 22),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                       tooltip: 'Back to Profile',
                       onPressed: () => Get.back(),
                     ),
@@ -226,7 +311,10 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                         children: [
                           Text(
                             'Delete Account',
-                            style: text20(fontWeight: FontWeight.bold, color: AppColors.white),
+                            style: text20(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.white,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -239,13 +327,65 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Divider(color: AppColors.borderColor.withOpacity(0.3), height: 1),
+                Divider(
+                  color: AppColors.borderColor.withOpacity(0.3),
+                  height: 1,
+                ),
                 const SizedBox(height: 24),
+
+                if (_existingRequest != null &&
+                    _existingRequest!.status?.toLowerCase() == 'pending') ...[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 24),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.hourglass_top_rounded,
+                          color: Colors.orange,
+                          size: 26,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Account Deletion Request Pending',
+                                style: text14(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.orange,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'You already submitted a deletion request${_existingRequest?.createdAt != null ? " on ${AppDateUtils.formatDateMedium(_existingRequest!.createdAt!)}" : ""}${_existingRequest?.reason != null ? " (Reason: ${_existingRequest!.reason})" : ""}. Our support team will process it within 24-48 hours.',
+                                style: text12(
+                                  color: AppColors.secondaryTextColor,
+                                  // height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 // Registered Phone Number Input
                 Text(
                   'Registered Phone Number',
-                  style: text14(fontWeight: FontWeight.bold, color: AppColors.white),
+                  style: text14(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.white,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -253,22 +393,34 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                   keyboardType: TextInputType.phone,
                   style: text13(color: AppColors.white),
                   decoration: InputDecoration(
-                    hintText: 'Enter your registered phone number (e.g. +91 9876543210)',
+                    hintText:
+                        'Enter your registered phone number (e.g. +91 9876543210)',
                     hintStyle: text13(color: AppColors.hintTextColor),
-                    prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.secondaryTextColor, size: 20),
+                    prefixIcon: const Icon(
+                      Icons.phone_outlined,
+                      color: AppColors.secondaryTextColor,
+                      size: 20,
+                    ),
                     filled: true,
                     fillColor: AppColors.backgroundColor.withOpacity(0.6),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.borderColor.withOpacity(0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor.withOpacity(0.3),
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.borderColor.withOpacity(0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor.withOpacity(0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+                      borderSide: const BorderSide(
+                        color: Colors.redAccent,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -278,7 +430,10 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                 // Select Reason Category
                 Text(
                   'Select Reason Category',
-                  style: text14(fontWeight: FontWeight.bold, color: AppColors.white),
+                  style: text14(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.white,
+                  ),
                 ),
                 const SizedBox(height: 12),
 
@@ -290,7 +445,9 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                       color: AppColors.backgroundColor.withOpacity(0.6),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isSelected ? Colors.redAccent.withOpacity(0.6) : AppColors.borderColor.withOpacity(0.2),
+                        color: isSelected
+                            ? Colors.redAccent.withOpacity(0.6)
+                            : AppColors.borderColor.withOpacity(0.2),
                         width: isSelected ? 1.5 : 1,
                       ),
                     ),
@@ -298,14 +455,21 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                       title: Text(
                         reason,
                         style: text13(
-                          color: isSelected ? Colors.white : AppColors.secondaryTextColor,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.secondaryTextColor,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.normal,
                         ),
                       ),
                       value: reason,
                       groupValue: _selectedReason,
                       activeColor: Colors.redAccent,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 0,
+                      ),
                       onChanged: (val) {
                         setState(() {
                           _selectedReason = val;
@@ -320,7 +484,10 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                 // Reason Details / Feedback (Optional)
                 Text(
                   'Reason Details / Feedback (Optional)',
-                  style: text14(fontWeight: FontWeight.bold, color: AppColors.white),
+                  style: text14(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.white,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
@@ -328,21 +495,29 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                   maxLines: 4,
                   style: text13(color: AppColors.white),
                   decoration: InputDecoration(
-                    hintText: 'Please provide additional details or feedback...',
+                    hintText:
+                        'Please provide additional details or feedback...',
                     hintStyle: text13(color: AppColors.hintTextColor),
                     filled: true,
                     fillColor: AppColors.backgroundColor.withOpacity(0.6),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.borderColor.withOpacity(0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor.withOpacity(0.3),
+                      ),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: AppColors.borderColor.withOpacity(0.3)),
+                      borderSide: BorderSide(
+                        color: AppColors.borderColor.withOpacity(0.3),
+                      ),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+                      borderSide: const BorderSide(
+                        color: Colors.redAccent,
+                        width: 1.5,
+                      ),
                     ),
                   ),
                 ),
@@ -355,7 +530,10 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                   decoration: BoxDecoration(
                     color: Colors.red.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.redAccent.withOpacity(0.4), width: 1),
+                    border: Border.all(
+                      color: Colors.redAccent.withOpacity(0.4),
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,12 +550,19 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
                           children: [
                             Text(
                               'Permanent Action Warning',
-                              style: text13(fontWeight: FontWeight.bold, color: Colors.redAccent),
+                              style: text13(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.redAccent,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               'Identity is extracted securely on the server from your token. After deletion, you won\'t be able to use this account or access your subscription.',
-                              style: appTextStyle(fontSize: 12, color: AppColors.secondaryTextColor, height: 1.4),
+                              style: appTextStyle(
+                                fontSize: 12,
+                                color: AppColors.secondaryTextColor,
+                                height: 1.4,
+                              ),
                             ),
                           ],
                         ),
@@ -410,14 +595,30 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
 
                 // Submit Button
                 ElevatedButton.icon(
-                  onPressed: _handleSubmit,
-                  icon: const Icon(Icons.delete_forever_rounded, color: Colors.white),
+                  onPressed: _isSubmitting ? null : _handleSubmit,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.delete_forever_rounded,
+                          color: Colors.white,
+                        ),
                   label: Text(
-                    'Submit',
-                    style: text15(color: Colors.white, fontWeight: FontWeight.bold),
+                    _isSubmitting ? 'Submitting...' : 'Submit',
+                    style: text15(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.redAccent,
+                    disabledBackgroundColor: Colors.redAccent.withOpacity(0.5),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),

@@ -1,8 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:http/http.dart' as http;
 import 'package:masti_adda_app/constants/app_url.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
+import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
 import 'package:masti_adda_app/utils/text_style.dart';
@@ -69,6 +71,16 @@ String formatMediaUrl(String? url) {
 /// Returns standard HTTP headers required by CDNs (such as Bunny Stream)
 /// for playing video streams smoothly and preventing 403 Forbidden errors.
 Map<String, String> getVideoPlayerHeaders([String? url]) {
+  final clean = url?.toLowerCase() ?? '';
+  if (clean.contains('b-cdn.net') || clean.contains('mediadelivery.net')) {
+    return const {
+      'User-Agent':
+          'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+      'Accept': '*/*',
+      'Referer': 'https://iframe.mediadelivery.net/',
+      'Origin': 'https://iframe.mediadelivery.net',
+    };
+  }
   return const {
     'User-Agent':
         'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
@@ -76,6 +88,75 @@ Map<String, String> getVideoPlayerHeaders([String? url]) {
     'Referer': 'https://mastiadda.com/',
     'Origin': 'https://mastiadda.com',
   };
+}
+
+/// Resolves Bunny Stream embed/player URLs (e.g. player.mediadelivery.net/play/LIB_ID/VIDEO_ID)
+/// into a playable HLS m3u8 playlist stream URL for ExoPlayer / video_player.
+Future<String> resolveVideoUrl(String rawUrl) async {
+  final trimmed = rawUrl.trim();
+  if (trimmed.isEmpty) return trimmed;
+  if (isLocalFilePath(trimmed)) return trimmed;
+
+  // Already a playable direct media stream
+  if (trimmed.endsWith('.m3u8') || trimmed.endsWith('.mp4')) {
+    return trimmed;
+  }
+
+  // Check for Bunny Stream player or embed URLs
+  final mediaDeliveryRegex = RegExp(
+    r'(?:player|iframe)\.mediadelivery\.net/(?:play|embed)/(\d+)/([a-zA-Z0-9-]+)',
+    caseSensitive: false,
+  );
+  final match = mediaDeliveryRegex.firstMatch(trimmed);
+
+  if (match != null) {
+    final libraryId = match.group(1);
+    final videoId = match.group(2);
+
+    try {
+      final embedUrl =
+          'https://iframe.mediadelivery.net/embed/$libraryId/$videoId';
+      final response = await http.get(
+        Uri.parse(embedUrl),
+        headers: {
+          'User-Agent':
+              'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+          'Referer': 'https://player.mediadelivery.net/',
+        },
+      ).timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final body = response.body;
+        final m3u8Match = RegExp(
+              r'content-src="([^"]+playlist\.m3u8[^"]*)"',
+            ).firstMatch(body) ??
+            RegExp(
+              r'(https://vz-[a-zA-Z0-9-]+\.b-cdn\.net/[a-zA-Z0-9-]+/playlist\.m3u8)',
+            ).firstMatch(body);
+        if (m3u8Match != null) {
+          final foundUrl = m3u8Match.group(1);
+          if (foundUrl != null && foundUrl.isNotEmpty) {
+            return foundUrl;
+          }
+        }
+
+        final vzHostMatch = RegExp(
+          r'https://(vz-[a-zA-Z0-9-]+\.b-cdn\.net)/',
+        ).firstMatch(body);
+        if (vzHostMatch != null) {
+          final host = vzHostMatch.group(1);
+          return 'https://$host/$videoId/playlist.m3u8';
+        }
+      }
+    } catch (e) {
+      debugPrint('Error resolving mediadelivery url: $e');
+    }
+
+    // Default library fallback for Masti Adda library 818160
+    return 'https://vz-75238808-22c.b-cdn.net/$videoId/playlist.m3u8';
+  }
+
+  return trimmed;
 }
 
 /// Checks if content can be downloaded.
@@ -105,12 +186,23 @@ bool checkDownloadable(
 }
 
 /// Checks if content is playable.
-/// If content is premium and user is unsubscribed, shows a subscription bottom sheet prompt and returns false.
-bool checkPlayable(
+/// Hits `fetchProfile()` first to ensure latest VIP/subscription status,
+/// and if content is premium and user is unsubscribed, shows a subscription bottom sheet prompt and returns false.
+Future<bool> checkPlayable(
   BuildContext context, {
   required bool isPremium,
   String? title,
-}) {
+}) async {
+  // Always fetch fresh profile first to verify latest subscription status
+  try {
+    final profileController = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>()
+        : Get.put(ProfileController());
+    await profileController.fetchProfile();
+  } catch (e) {
+    debugPrint("checkPlayable fetchProfile error: $e");
+  }
+
   if (!isPremium) return true;
 
   final subController = Get.isRegistered<SubscriptionStatusController>()

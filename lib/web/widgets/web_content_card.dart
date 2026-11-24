@@ -180,42 +180,58 @@ class _WebContentCardState extends State<WebContentCard> {
                   ),
                 ),
 
-                // Premium Badge (Uncomment if needed in future):
-                /*
-                if (widget.isPremium)
-                  Positioned(
-                    top: 10,
-                    left: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                // Premium or Free Badge
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3.5,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: widget.isPremium
+                          ? const LinearGradient(
+                              colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                            )
+                          : const LinearGradient(
+                              colors: [Color(0xFF00C853), Color(0xFF009624)],
+                            ),
+                      borderRadius: BorderRadius.circular(4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.4),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
                         ),
-                        borderRadius: BorderRadius.circular(4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.4),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.isPremium) ...[
+                          const Icon(
+                            Icons.workspace_premium_rounded,
+                            size: 11,
+                            color: Colors.black,
                           ),
+                          const SizedBox(width: 2.5),
                         ],
-                      ),
-                      child: const Text(
-                        'PRO',
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.5,
+                        Text(
+                          widget.isPremium ? 'PREMIUM' : 'FREE',
+                          style: TextStyle(
+                            color: widget.isPremium
+                                ? Colors.black
+                                : Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
-                */
+                ),
 
                 // 3. Top Type Tag
                 if (widget.type != null)

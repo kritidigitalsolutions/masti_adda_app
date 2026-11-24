@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
@@ -161,18 +163,46 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
           height: 240,
           width: double.infinity,
           child: heroImg.isNotEmpty
-              ? Image.network(
-                  heroImg,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    color: AppColors.cardColor,
-                    child: const Icon(
-                      Icons.movie_outlined,
-                      color: AppColors.hintTextColor,
-                      size: 48,
-                    ),
-                  ),
-                )
+              ? (kIsWeb
+                  ? Image.network(
+                      heroImg,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: AppColors.cardColor,
+                        child: const Icon(
+                          Icons.movie_outlined,
+                          color: AppColors.hintTextColor,
+                          size: 48,
+                        ),
+                      ),
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: heroImg,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 1080,
+                      fadeInDuration: const Duration(milliseconds: 150),
+                      placeholder: (_, _) => Container(
+                        color: AppColors.cardColor,
+                        child: const Center(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primaryColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      errorWidget: (_, _, _) => Container(
+                        color: AppColors.cardColor,
+                        child: const Icon(
+                          Icons.movie_outlined,
+                          color: AppColors.hintTextColor,
+                          size: 48,
+                        ),
+                      ),
+                    ))
               : Container(
                   color: AppColors.cardColor,
                   child: const Icon(
@@ -323,21 +353,55 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                 movie.poster.isNotEmpty ? movie.poster : movie.banner,
               );
               return posterImg.isNotEmpty
-                  ? Image.network(
-                      posterImg,
-                      width: 90,
-                      height: 120,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: 90,
-                        height: 120,
-                        color: AppColors.cardColor,
-                        child: const Icon(
-                          Icons.movie_outlined,
-                          color: AppColors.hintTextColor,
-                        ),
-                      ),
-                    )
+                  ? (kIsWeb
+                      ? Image.network(
+                          posterImg,
+                          width: 90,
+                          height: 120,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 90,
+                            height: 120,
+                            color: AppColors.cardColor,
+                            child: const Icon(
+                              Icons.movie_outlined,
+                              color: AppColors.hintTextColor,
+                            ),
+                          ),
+                        )
+                      : CachedNetworkImage(
+                          imageUrl: posterImg,
+                          width: 90,
+                          height: 120,
+                          fit: BoxFit.cover,
+                          memCacheWidth: 270,
+                          memCacheHeight: 360,
+                          fadeInDuration: const Duration(milliseconds: 150),
+                          placeholder: (_, _) => Container(
+                            width: 90,
+                            height: 120,
+                            color: AppColors.cardColor,
+                            child: const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primaryColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (_, _, _) => Container(
+                            width: 90,
+                            height: 120,
+                            color: AppColors.cardColor,
+                            child: const Icon(
+                              Icons.movie_outlined,
+                              color: AppColors.hintTextColor,
+                            ),
+                          ),
+                        ))
                   : Container(
                       width: 90,
                       height: 120,
@@ -445,9 +509,9 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
               Expanded(
                 flex: hasTrailer ? 3 : 1,
                 child: GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     if (movie.videoUrl.isNotEmpty) {
-                      if (checkPlayable(
+                      if (await checkPlayable(
                         context,
                         isPremium: movie.isPremium,
                         title: movie.title,
@@ -877,19 +941,50 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
                       movie.poster.isNotEmpty ? movie.poster : movie.banner,
                     );
                     return mPoster.isNotEmpty
-                        ? Image.network(
-                            mPoster,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                              color: AppColors.cardColor,
-                              child: const Center(
-                                child: Icon(
-                                  Icons.movie_outlined,
-                                  color: AppColors.hintTextColor,
+                        ? (kIsWeb
+                            ? Image.network(
+                                mPoster,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  color: AppColors.cardColor,
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.movie_outlined,
+                                      color: AppColors.hintTextColor,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          )
+                              )
+                            : CachedNetworkImage(
+                                imageUrl: mPoster,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 270,
+                                memCacheHeight: 360,
+                                fadeInDuration:
+                                    const Duration(milliseconds: 150),
+                                placeholder: (_, _) => Container(
+                                  color: AppColors.cardColor,
+                                  child: const Center(
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.primaryColor,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                errorWidget: (_, _, _) => Container(
+                                  color: AppColors.cardColor,
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.movie_outlined,
+                                      color: AppColors.hintTextColor,
+                                    ),
+                                  ),
+                                ),
+                              ))
                         : Container(
                             color: AppColors.cardColor,
                             child: const Center(

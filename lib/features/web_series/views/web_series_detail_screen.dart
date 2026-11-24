@@ -431,7 +431,7 @@ class _WebSeriesDetailScreenState extends State<WebSeriesDetailScreen> {
               Expanded(
                 flex: hasTrailer ? 3 : 1,
                 child: GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     final episodes = _episodeController.allEpisode.value?.episodes;
                     if (episodes != null && episodes.isNotEmpty) {
                       final sorted = List<Episode>.from(episodes)
@@ -439,7 +439,7 @@ class _WebSeriesDetailScreenState extends State<WebSeriesDetailScreen> {
                       final firstEp = sorted.first;
                       final isPremium = series.isPremium;
                       final title = series.title;
-                      if (checkPlayable(
+                      if (await checkPlayable(
                         context,
                         isPremium: isPremium,
                         title: title,
@@ -834,7 +834,7 @@ class _WebSeriesDetailScreenState extends State<WebSeriesDetailScreen> {
               : (series?.banner ?? '')),
     );
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         final isPremium = series?.isPremium ?? false;
         final title = series?.title;
         final localPath = AppDownloadService.to.getLocalFilePath(ep.id);
@@ -854,7 +854,7 @@ class _WebSeriesDetailScreenState extends State<WebSeriesDetailScreen> {
           return;
         }
 
-        if (checkPlayable(context, isPremium: isPremium, title: title)) {
+        if (await checkPlayable(context, isPremium: isPremium, title: title)) {
           Navigator.of(context).push(
             MaterialPageRoute(
               builder: (context) => MoviePlayerScreen(

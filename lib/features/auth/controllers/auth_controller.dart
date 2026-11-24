@@ -178,6 +178,14 @@ class AuthController extends GetxController {
           await StorageService.saveUser(response.user!);
         }
         isLoggedIn.value = true;
+        // Sync FCM token upon website login
+        try {
+          if (Get.isRegistered<NotificationService>()) {
+            await NotificationService.to.uploadToken();
+          }
+        } catch (e) {
+          debugPrint("FCM upload error on websiteLogin: $e");
+        }
         return true;
       }
       return false;
@@ -331,15 +339,36 @@ class AuthController extends GetxController {
       verifyOtpStatus.value = true;
       final enteredOtp = otpControllers.map((e) => e.text).join();
 
+      // Fetch FCM Token if available
+      String? fcmToken;
+      try {
+        if (Get.isRegistered<NotificationService>()) {
+          fcmToken = await NotificationService.to.getFcmToken();
+        }
+      } catch (e) {
+        debugPrint("FCM token fetch error on OTP verify: $e");
+      }
+
       final result = await authDatasource.verifyOtp(
         phone: mobileNumber.value,
         otp: enteredOtp,
+        fcmToken: fcmToken,
       );
 
       verifyOtpStatus.value = false;
 
       if (result.success) {
         _timer?.cancel();
+
+        // Sync FCM token directly to backend
+        try {
+          if (Get.isRegistered<NotificationService>()) {
+            await NotificationService.to.uploadToken();
+          }
+        } catch (e) {
+          debugPrint("FCM upload error on OTP verify: $e");
+        }
+
         if (Get.isRegistered<AiReelsController>()) {
           Get.find<AiReelsController>().resetState();
           Get.delete<AiReelsController>(force: true);

@@ -6,6 +6,7 @@ class UserPayload {
   final String? profileImage;
   final bool? profileComplete;
   final String? role;
+  final String? fcmToken;
   const UserPayload({
     this.name,
     this.email,
@@ -14,6 +15,7 @@ class UserPayload {
     this.profileImage,
     this.profileComplete,
     this.role,
+    this.fcmToken,
   });
 
   Map<String, dynamic> toJson() {
@@ -25,6 +27,7 @@ class UserPayload {
       "profileImage": profileImage,
       "profileComplete": profileComplete,
       "role": role,
+      if (fcmToken != null) "fcmToken": fcmToken,
     };
   }
 
@@ -36,6 +39,7 @@ class UserPayload {
     String? profileImage,
     bool? profileComplete,
     String? role,
+    String? fcmToken,
   }) {
     return UserPayload(
       name: name ?? this.name,
@@ -45,6 +49,7 @@ class UserPayload {
       profileImage: profileImage ?? this.profileImage,
       profileComplete: profileComplete ?? this.profileComplete,
       role: role ?? this.role,
+      fcmToken: fcmToken ?? this.fcmToken,
     );
   }
 }

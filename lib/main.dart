@@ -18,6 +18,7 @@ import 'package:masti_adda_app/features/home/views/reels_tab.dart';
 import 'package:masti_adda_app/features/home/views/watchlist_tab.dart';
 import 'package:masti_adda_app/features/micro_drama/views/micro_drama_screen.dart';
 import 'package:masti_adda_app/features/profile/controllers/notification_settings_controller.dart';
+import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
 import 'package:masti_adda_app/features/profile/views/profile_screen.dart';
 import 'package:masti_adda_app/routes/app_pages.dart';
@@ -178,6 +179,18 @@ class _MyHomePageState extends State<MyHomePage> {
     Get.put(SubscriptionStatusController(), permanent: true);
     Get.put(NotificationSettingsController(), permanent: true);
     AudioPlayerController.to;
+
+    // Refresh profile automatically when switching to Home (0) or Profile (5) tab
+    ever(controller.selectedIndex, (int index) {
+      if (index == 0 || index == 5) {
+        if (Get.isRegistered<ProfileController>()) {
+          Get.find<ProfileController>().fetchProfile();
+        }
+        if (Get.isRegistered<SubscriptionStatusController>()) {
+          Get.find<SubscriptionStatusController>().checkStatus();
+        }
+      }
+    });
 
     // Handle initial index after first build
     WidgetsBinding.instance.addPostFrameCallback((_) {

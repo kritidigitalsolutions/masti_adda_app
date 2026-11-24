@@ -255,8 +255,8 @@ class AppDownloadService extends GetxService {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return trimmed;
 
-    // Handle Bunny Stream embed iframe URLs: https://iframe.mediadelivery.net/embed/LIB_ID/VIDEO_ID
-    final iframeMatch = RegExp(r'iframe\.mediadelivery\.net/embed/(\d+)/([a-zA-Z0-9-]+)').firstMatch(trimmed);
+    // Handle Bunny Stream embed or play iframe URLs: https://player.mediadelivery.net/play/LIB_ID/VIDEO_ID or iframe.mediadelivery.net/embed/LIB_ID/VIDEO_ID
+    final iframeMatch = RegExp(r'(?:iframe|player)\.mediadelivery\.net/(?:embed|play)/(\d+)/([a-zA-Z0-9-]+)').firstMatch(trimmed);
     if (iframeMatch != null) {
       final videoId = iframeMatch.group(2);
       return 'https://video.mastiadda.in/$videoId/play_720p.mp4';
