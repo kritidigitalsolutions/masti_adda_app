@@ -6,6 +6,7 @@ import 'package:masti_adda_app/features/audio_play/models/audio_story_model.dart
 import 'package:masti_adda_app/features/micro_drama/models/episode_detail_response.dart';
 import 'package:masti_adda_app/features/micro_drama/views/micro_drama_player_screen.dart';
 import 'package:masti_adda_app/features/movie/views/movie_player_screen.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/features/auth/models/response/user_model.dart';
 import 'package:masti_adda_app/features/auth/repositories/auth_datasource.dart';
 import 'package:masti_adda_app/features/profile/controllers/help_controller.dart';
@@ -185,6 +186,10 @@ class ProfileController extends GetxController {
       final cachedUser = await StorageService.getUser();
       if (cachedUser != null) {
         user.value = cachedUser;
+        if (Get.isRegistered<AuthController>()) {
+          final auth = Get.find<AuthController>();
+          auth.userData.value ??= cachedUser;
+        }
       }
 
       isLoading.value = user.value == null;
@@ -194,6 +199,12 @@ class ProfileController extends GetxController {
 
       if (result != null) {
         user.value = result;
+        if (Get.isRegistered<AuthController>()) {
+          final auth = Get.find<AuthController>();
+          auth.userData.value = result;
+          auth.isLoggedIn.value = true;
+          auth.isAuthChecked.value = true;
+        }
         if (Get.isRegistered<SubscriptionStatusController>()) {
           Get.find<SubscriptionStatusController>().checkStatus();
         }

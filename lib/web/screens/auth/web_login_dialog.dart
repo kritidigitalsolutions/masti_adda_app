@@ -6,6 +6,7 @@ import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/app_images.dart';
 import 'package:masti_adda_app/core/services/google_auth_service.dart';
 import 'package:masti_adda_app/core/services/storage_service.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/features/auth/models/request/user_payload.dart';
 import 'package:masti_adda_app/features/auth/models/response/user_model.dart';
 import 'package:masti_adda_app/features/auth/repositories/auth_datasource.dart';
@@ -143,6 +144,14 @@ class _WebLoginDialogState extends State<WebLoginDialog> {
         });
       } else {
         // Existing registered user: finish login
+        final authCtrl = Get.isRegistered<AuthController>()
+            ? Get.find<AuthController>()
+            : Get.put(AuthController(), permanent: true);
+        authCtrl.setAuthenticatedUser(user, loggedIn: true);
+
+        if (user == null && Get.isRegistered<ProfileController>()) {
+          Get.find<ProfileController>().fetchProfile();
+        }
         if (Get.isRegistered<SubscriptionStatusController>()) {
           Get.find<SubscriptionStatusController>().checkStatus();
         }
@@ -222,11 +231,10 @@ class _WebLoginDialogState extends State<WebLoginDialog> {
       debugPrint("completeProfile sync note: $e");
     }
 
-    if (Get.isRegistered<ProfileController>()) {
-      try {
-        Get.find<ProfileController>().user.value = updatedUser;
-      } catch (_) {}
-    }
+    final authCtrl = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController(), permanent: true);
+    authCtrl.setAuthenticatedUser(updatedUser, loggedIn: true);
 
     if (Get.isRegistered<SubscriptionStatusController>()) {
       Get.find<SubscriptionStatusController>().checkStatus();
@@ -314,11 +322,10 @@ class _WebLoginDialogState extends State<WebLoginDialog> {
       }
 
       // 3. Update GetX controllers
-      if (Get.isRegistered<ProfileController>()) {
-        try {
-          Get.find<ProfileController>().user.value = activeUser;
-        } catch (_) {}
-      }
+      final authCtrl = Get.isRegistered<AuthController>()
+          ? Get.find<AuthController>()
+          : Get.put(AuthController(), permanent: true);
+      authCtrl.setAuthenticatedUser(activeUser, loggedIn: true);
 
       if (Get.isRegistered<SubscriptionStatusController>()) {
         Get.find<SubscriptionStatusController>().checkStatus();

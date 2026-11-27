@@ -8,6 +8,7 @@ import 'package:masti_adda_app/core/services/firebase_service.dart';
 import 'package:masti_adda_app/core/services/google_auth_service.dart';
 import 'package:masti_adda_app/features/auth/repositories/auth_datasource.dart';
 import 'package:masti_adda_app/features/home/controllers/ai_reels_controller.dart';
+import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
 
@@ -163,6 +164,75 @@ class AuthController extends GetxController {
   final RxBool isLoading = false.obs;
   final Rx<UserModel?> userData = Rx<UserModel?>(null);
   final RxBool isLoggedIn = false.obs;
+  final RxBool isAuthChecked = false.obs;
+
+  Future<void> syncFromStorage() async {
+    try {
+      final token = await StorageService.getToken();
+      var user = await StorageService.getUser();
+      final hasToken = token != null && token.isNotEmpty;
+
+      isLoggedIn.value = hasToken;
+      userData.value = hasToken ? user : null;
+      isAuthChecked.value = true;
+
+      if (hasToken && user != null && Get.isRegistered<ProfileController>()) {
+        Get.find<ProfileController>().user.value ??= user;
+      }
+
+      if (hasToken && user == null) {
+        final fetched = await authDatasource.fetchProfile();
+        if (fetched != null) {
+          userData.value = fetched;
+          if (Get.isRegistered<ProfileController>()) {
+            Get.find<ProfileController>().user.value = fetched;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint("AuthController syncFromStorage error: $e");
+      isAuthChecked.value = true;
+    }
+  }
+
+  void setAuthenticatedUser(UserModel? user, {bool loggedIn = true}) {
+    isLoggedIn.value = loggedIn;
+    isAuthChecked.value = true;
+    if (user != null) {
+      userData.value = user;
+    }
+    if (Get.isRegistered<ProfileController>()) {
+      final profileCtrl = Get.find<ProfileController>();
+      if (user != null) {
+        profileCtrl.user.value = user;
+      }
+      profileCtrl.error.value = '';
+      profileCtrl.isLoading.value = false;
+    }
+  }
+
+  Future<void> logout() async {
+    await StorageService.logout();
+    isLoggedIn.value = false;
+    userData.value = null;
+    isAuthChecked.value = true;
+
+    if (Get.isRegistered<ProfileController>()) {
+      final profileCtrl = Get.find<ProfileController>();
+      profileCtrl.user.value = null;
+      profileCtrl.error.value = '';
+      profileCtrl.isLoading.value = false;
+    }
+    if (Get.isRegistered<SubscriptionStatusController>()) {
+      final subCtrl = Get.find<SubscriptionStatusController>();
+      subCtrl.isPremiumUser.value = false;
+      subCtrl.subscriptionStatus.value = null;
+    }
+    if (Get.isRegistered<AiReelsController>()) {
+      Get.find<AiReelsController>().resetState();
+      Get.delete<AiReelsController>(force: true);
+    }
+  }
 
   // ── Website Auto-Login ──────────────────────────────
   Future<bool> websiteLogin(String token) async {
@@ -174,10 +244,9 @@ class AuthController extends GetxController {
       final response = await authDatasource.websiteLogin();
       if (response != null && response.success) {
         if (response.user != null) {
-          userData.value = response.user;
           await StorageService.saveUser(response.user!);
         }
-        isLoggedIn.value = true;
+        setAuthenticatedUser(response.user, loggedIn: true);
         // Sync FCM token upon website login
         try {
           if (Get.isRegistered<NotificationService>()) {
@@ -237,6 +306,9 @@ class AuthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    if (kIsWeb) {
+      syncFromStorage();
+    }
     if (Get.arguments != null && Get.arguments['mobile'] != null) {
       mobileNumber.value = Get.arguments['mobile'].toString();
       mobileController.text = mobileNumber.value;

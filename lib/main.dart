@@ -11,6 +11,7 @@ import 'package:masti_adda_app/features/audio_play/controllers/audio_player_cont
 import 'package:masti_adda_app/features/audio_play/services/audio_download_service.dart';
 import 'package:masti_adda_app/features/audio_play/services/audio_handler.dart';
 import 'package:masti_adda_app/features/audio_play/widgets/audio_mini_player.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
 import 'package:masti_adda_app/features/home/views/discover_tab.dart';
 import 'package:masti_adda_app/features/home/views/home_tab.dart';
@@ -112,6 +113,9 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       scrollBehavior: const AppWebScrollBehavior(),
       initialBinding: BindingsBuilder(() {
+        if (kIsWeb) {
+          Get.put(AuthController(), permanent: true);
+        }
         Get.put(SubscriptionStatusController(), permanent: true);
         Get.put(NotificationSettingsController(), permanent: true);
       }),

@@ -3,9 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/app_images.dart';
-import 'package:masti_adda_app/core/services/storage_service.dart';
-import 'package:masti_adda_app/features/auth/models/response/user_model.dart';
-import 'package:masti_adda_app/features/auth/repositories/auth_datasource.dart';
 import 'package:masti_adda_app/utils/helpers.dart';
 import 'package:masti_adda_app/web/routes/web_routes.dart';
 import 'package:masti_adda_app/web/screens/auth/web_login_dialog.dart';
@@ -26,38 +23,16 @@ class WebHeader extends StatefulWidget implements PreferredSizeWidget {
 }
 
 class _WebHeaderState extends State<WebHeader> {
-  UserModel? _user;
-  bool _isLoggedIn = false;
+  late final AuthController _authController;
 
   @override
   void initState() {
     super.initState();
-    _checkAuthState();
-  }
-
-  Future<void> _checkAuthState() async {
-    final token = await StorageService.getToken();
-    var user = await StorageService.getUser();
-    final hasToken = token != null && token.isNotEmpty;
-    if (hasToken && user == null) {
-      try {
-        user = await AuthDatasource().fetchProfile();
-      } catch (e) {
-        debugPrint("WebHeader fetchProfile error: $e");
-      }
-    }
-    if (Get.isRegistered<AuthController>()) {
-      final auth = Get.find<AuthController>();
-      if (user != null && auth.userData.value == null) {
-        auth.userData.value = user;
-        auth.isLoggedIn.value = hasToken;
-      }
-    }
-    if (mounted) {
-      setState(() {
-        _isLoggedIn = hasToken;
-        _user = user;
-      });
+    _authController = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController(), permanent: true);
+    if (!_authController.isAuthChecked.value) {
+      _authController.syncFromStorage();
     }
   }
 
@@ -67,8 +42,8 @@ class _WebHeaderState extends State<WebHeader> {
       barrierColor: Colors.black.withOpacity(0.75),
       builder: (ctx) => const WebLoginDialog(),
     ).then((result) {
-      if (result == true) {
-        _checkAuthState();
+      if (result == true && !_authController.isLoggedIn.value) {
+        _authController.syncFromStorage();
       }
     });
   }
@@ -266,73 +241,76 @@ class _WebHeaderState extends State<WebHeader> {
             ),
           ),
 
-          // Profile or Login Button
-          if (_isLoggedIn)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: () {
-                  if (Get.currentRoute != WebRoutes.profile) {
-                    Get.toNamed(WebRoutes.profile);
-                  }
-                },
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isVerySmall ? 8 : 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceColor,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.borderColor.withOpacity(0.5),
+          // Profile or Login Button (reactive via AuthController)
+          Obx(() {
+            final isLoggedIn = _authController.isLoggedIn.value;
+            final user = _authController.userData.value;
+            if (isLoggedIn) {
+              return MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () {
+                    if (Get.currentRoute != WebRoutes.profile) {
+                      Get.toNamed(WebRoutes.profile);
+                    }
+                  },
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isVerySmall ? 8 : 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceColor,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: AppColors.borderColor.withOpacity(0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: isVerySmall ? 12 : 14,
+                          backgroundColor: AppColors.primaryPink,
+                          backgroundImage:
+                              (user?.profileImage != null &&
+                                  user!.profileImage.isNotEmpty)
+                              ? CachedNetworkImageProvider(
+                                  formatMediaUrl(user.profileImage),
+                                )
+                              : null,
+                          child:
+                              (user?.profileImage == null ||
+                                  user!.profileImage.isEmpty)
+                              ? Text(
+                                  (user?.name.isNotEmpty == true)
+                                      ? user!.name[0].toUpperCase()
+                                      : 'U',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: isVerySmall ? 10 : 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        if (!isMobile && user?.name.isNotEmpty == true) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            user!.name,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: isVerySmall ? 12 : 14,
-                        backgroundColor: AppColors.primaryPink,
-                        backgroundImage:
-                            (_user?.profileImage != null &&
-                                _user!.profileImage.isNotEmpty)
-                            ? CachedNetworkImageProvider(
-                                formatMediaUrl(_user!.profileImage),
-                              )
-                            : null,
-                        child:
-                            (_user?.profileImage == null ||
-                                _user!.profileImage.isEmpty)
-                            ? Text(
-                                (_user?.name.isNotEmpty == true)
-                                    ? _user!.name[0].toUpperCase()
-                                    : 'U',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: isVerySmall ? 10 : 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              )
-                            : null,
-                      ),
-                      if (!isMobile && _user?.name.isNotEmpty == true) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          _user!.name,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
                 ),
-              ),
-            )
-          else
-            ElevatedButton(
+              );
+            }
+            return ElevatedButton(
               onPressed: _openLogin,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primaryPink,
@@ -353,7 +331,8 @@ class _WebHeaderState extends State<WebHeader> {
                   fontSize: isVerySmall ? 12 : 14,
                 ),
               ),
-            ),
+            );
+          }),
         ],
       ),
     );

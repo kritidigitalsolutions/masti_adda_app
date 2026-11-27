@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/core/services/storage_service.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/features/profile/models/delete_account_model.dart';
 import 'package:masti_adda_app/features/profile/repositories/delete_account_datasource.dart';
 import 'package:masti_adda_app/utils/date_utils.dart';
@@ -229,7 +230,11 @@ class _WebDeleteAccountScreenState extends State<WebDeleteAccountScreen> {
           ElevatedButton(
             onPressed: () async {
               Navigator.of(ctx).pop();
-              await StorageService.logout();
+              if (Get.isRegistered<AuthController>()) {
+                await Get.find<AuthController>().logout();
+              } else {
+                await StorageService.logout();
+              }
               Get.offAllNamed(WebRoutes.home);
             },
             style: ElevatedButton.styleFrom(

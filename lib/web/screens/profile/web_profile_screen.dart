@@ -8,8 +8,7 @@ import 'package:masti_adda_app/constants/app_url.dart';
 import 'package:masti_adda_app/constants/enums.dart';
 import 'package:masti_adda_app/core/data/exception/app_exception.dart';
 import 'package:masti_adda_app/core/data/network/network_api_service.dart';
-import 'package:masti_adda_app/core/services/storage_service.dart';
-import 'package:masti_adda_app/features/home/controllers/ai_reels_controller.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/delete_account_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/help_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/profile_controller.dart';
@@ -36,14 +35,18 @@ class WebProfileScreen extends StatefulWidget {
 }
 
 class _WebProfileScreenState extends State<WebProfileScreen> {
+  late final AuthController _authController;
   late final ProfileController _profileController;
   late final SubscriptionStatusController _subController;
-  bool _isLoggedIn = false;
-  bool _isCheckingAuth = true;
+  Worker? _authWorker;
 
   @override
   void initState() {
     super.initState();
+    _authController = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController(), permanent: true);
+
     _profileController = Get.isRegistered<ProfileController>()
         ? Get.find<ProfileController>()
         : Get.put(ProfileController());
@@ -64,27 +67,32 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       Get.put(CompanyInfoController()).fetchCompanyInfo();
     }
 
-    _checkLoginAndLoad();
+    if (!_authController.isAuthChecked.value) {
+      _authController.syncFromStorage();
+    } else if (_authController.isLoggedIn.value) {
+      _loadProfileData();
+    }
+
+    _authWorker = ever<bool>(_authController.isLoggedIn, (loggedIn) {
+      if (loggedIn) {
+        _loadProfileData();
+      }
+    });
   }
 
-  Future<void> _checkLoginAndLoad() async {
-    setState(() => _isCheckingAuth = true);
-    final token = await StorageService.getToken();
-    final hasToken = token != null && token.isNotEmpty;
-
-    if (mounted) {
-      setState(() {
-        _isLoggedIn = hasToken;
-        _isCheckingAuth = false;
-      });
+  void _loadProfileData() {
+    if (_authController.userData.value != null &&
+        _profileController.user.value == null) {
+      _profileController.user.value = _authController.userData.value;
     }
+    _profileController.fetchProfile();
+    _subController.checkStatus();
+  }
 
-    if (hasToken) {
-      await Future.wait([
-        _profileController.fetchProfile(),
-        _subController.checkStatus(),
-      ]);
-    }
+  @override
+  void dispose() {
+    _authWorker?.dispose();
+    super.dispose();
   }
 
   void _openLogin() {
@@ -92,8 +100,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
       context: context,
       builder: (_) => const WebLoginDialog(),
     ).then((result) {
-      if (result == true) {
-        _checkLoginAndLoad();
+      if (result == true && !_authController.isLoggedIn.value) {
+        _authController.syncFromStorage();
       }
     });
   }
@@ -113,18 +121,21 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
         child: Center(
           child: Container(
             constraints: const BoxConstraints(maxWidth: 700),
-            child: _isCheckingAuth
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 80),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primaryPink,
-                      ),
+            child: Obx(() {
+              if (!_authController.isAuthChecked.value) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 80),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryPink,
                     ),
-                  )
-                : _isLoggedIn
-                ? _buildProfileContent()
-                : _buildLoggedOutView(),
+                  ),
+                );
+              }
+              return _authController.isLoggedIn.value
+                  ? _buildProfileContent()
+                  : _buildLoggedOutView();
+            }),
           ),
         ),
       ),
@@ -797,15 +808,8 @@ class _WebProfileScreenState extends State<WebProfileScreen> {
                     child: GestureDetector(
                       onTap: () async {
                         Navigator.of(ctx).pop();
-                        await StorageService.logout();
-                        if (Get.isRegistered<AiReelsController>()) {
-                          Get.find<AiReelsController>().resetState();
-                          Get.delete<AiReelsController>(force: true);
-                        }
+                        await _authController.logout();
                         if (mounted) {
-                          setState(() {
-                            _isLoggedIn = false;
-                          });
                           Get.toNamed(WebRoutes.home);
                         }
                       },

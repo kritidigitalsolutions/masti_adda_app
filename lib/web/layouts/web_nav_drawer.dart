@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/app_images.dart';
-import 'package:masti_adda_app/core/services/storage_service.dart';
-import 'package:masti_adda_app/features/home/controllers/ai_reels_controller.dart';
+import 'package:masti_adda_app/features/auth/controllers/auth_controller.dart';
 import 'package:masti_adda_app/routes/app_routes.dart';
 import 'package:masti_adda_app/web/routes/web_routes.dart';
 import 'package:masti_adda_app/web/screens/auth/web_login_dialog.dart';
@@ -21,20 +20,16 @@ class WebNavDrawer extends StatefulWidget {
 }
 
 class _WebNavDrawerState extends State<WebNavDrawer> {
-  bool _isLoggedIn = false;
+  late final AuthController _authController;
 
   @override
   void initState() {
     super.initState();
-    _checkAuth();
-  }
-
-  Future<void> _checkAuth() async {
-    final token = await StorageService.getToken();
-    if (mounted) {
-      setState(() {
-        _isLoggedIn = token != null && token.isNotEmpty;
-      });
+    _authController = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : Get.put(AuthController(), permanent: true);
+    if (!_authController.isAuthChecked.value) {
+      _authController.syncFromStorage();
     }
   }
 
@@ -173,62 +168,65 @@ class _WebNavDrawerState extends State<WebNavDrawer> {
             // Login / Logout Bottom Action
             Padding(
               padding: const EdgeInsets.all(16.0),
-              child: _isLoggedIn
-                  ? OutlinedButton.icon(
-                      onPressed: () async {
-                        Navigator.pop(context);
-                        await StorageService.logout();
-                        if (Get.isRegistered<AiReelsController>()) {
-                          Get.find<AiReelsController>().resetState();
-                          Get.delete<AiReelsController>(force: true);
-                        }
-                        if (mounted) {
-                          setState(() => _isLoggedIn = false);
-                          Get.toNamed(WebRoutes.home);
-                        }
-                      },
-                      icon: const Icon(Icons.logout_rounded,
-                          color: AppColors.primaryPink, size: 20),
-                      label: const Text(
-                        'Log Out',
-                        style: TextStyle(
-                          color: AppColors.primaryPink,
-                          fontWeight: FontWeight.bold,
+              child: Obx(() {
+                final isLoggedIn = _authController.isLoggedIn.value;
+                return isLoggedIn
+                    ? OutlinedButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(context);
+                          await _authController.logout();
+                          if (mounted) {
+                            Get.toNamed(WebRoutes.home);
+                          }
+                        },
+                        icon: const Icon(Icons.logout_rounded,
+                            color: AppColors.primaryPink, size: 20),
+                        label: const Text(
+                          'Log Out',
+                          style: TextStyle(
+                            color: AppColors.primaryPink,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        side: const BorderSide(color: AppColors.primaryPink),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                          side: const BorderSide(color: AppColors.primaryPink),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                      ),
-                    )
-                  : ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        showDialog(
-                          context: context,
-                          builder: (_) => const WebLoginDialog(),
-                        ).then((_) => _checkAuth());
-                      },
-                      icon: const Icon(Icons.login_rounded,
-                          color: Colors.white, size: 20),
-                      label: const Text(
-                        'Sign In',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          showDialog<bool>(
+                            context: context,
+                            builder: (_) => const WebLoginDialog(),
+                          ).then((result) {
+                            if (result == true &&
+                                !_authController.isLoggedIn.value) {
+                              _authController.syncFromStorage();
+                            }
+                          });
+                        },
+                        icon: const Icon(Icons.login_rounded,
+                            color: Colors.white, size: 20),
+                        label: const Text(
+                          'Sign In',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryPink,
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primaryPink,
+                          minimumSize: const Size.fromHeight(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+              }),
             ),
           ],
         ),
