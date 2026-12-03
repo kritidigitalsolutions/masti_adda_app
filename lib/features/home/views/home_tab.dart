@@ -41,12 +41,12 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends State<HomeTab> {
   int _currentBannerIndex = 0;
   int _selectedTabIndex =
-      0; // 0 = For you, 1 = Movies, 2 = Web series, 3 = Micro dramas
+      0; // 0 = Web series, 1 = Movies, 2 = Micro dramas
 
   final List<String> _tabLabels = [
-    'For you',
-    'Movies',
+    // 'For you',
     'Web series',
+    'Movies',
     'Micro dramas',
   ];
 
@@ -1039,16 +1039,16 @@ class _HomeTabState extends State<HomeTab> {
   // ─── Content selection ──────────────────────────────────────────────────
   Widget _buildContentForSelectedTab() {
     switch (_selectedTabIndex) {
+      // case 0:
+      //   return _buildForYouContent();
       case 0:
-        return _buildForYouContent();
+        return _buildSeriesContent();
       case 1:
         return _buildMoviesContent();
       case 2:
-        return _buildSeriesContent();
-      case 3:
         return _buildMicroDramasContent();
       default:
-        return _buildForYouContent();
+        return _buildSeriesContent();
     }
   }
 
@@ -1065,6 +1065,7 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   // ─── 1. "For You" Tab Content ───────────────────────────────────────────
+  // ignore: unused_element
   Widget _buildForYouContent() {
     return Obx(() {
       final isMoviesLoading =
@@ -1195,12 +1196,21 @@ class _HomeTabState extends State<HomeTab> {
             return rB.compareTo(rA);
           });
 
+          final hasMovies = items.any((it) => it['type'] == 'movie');
+          final hasSeries = items.any((it) => it['type'] == 'series');
+          final hasDramas = items.any((it) => it['type'] == 'microdrama');
+          final String targetRoute = (!hasMovies && hasSeries)
+              ? AppRoutes.webSeries
+              : (!hasMovies && !hasSeries && hasDramas)
+                  ? AppRoutes.microDrama
+                  : AppRoutes.movieListing;
+
           categorySections.add(
             _buildMediaSection(
               title: cat.name,
               items: items,
               onViewAll: () => Get.toNamed(
-                AppRoutes.movieListing,
+                targetRoute,
                 arguments: {
                   'category': cat.name,
                   'categoryId': cat.id,
@@ -1371,12 +1381,21 @@ class _HomeTabState extends State<HomeTab> {
             return rB.compareTo(rA);
           });
 
+          final hasMovies = items.any((it) => it['type'] == 'movie');
+          final hasSeries = items.any((it) => it['type'] == 'series');
+          final hasDramas = items.any((it) => it['type'] == 'microdrama');
+          final String targetRoute = (!hasMovies && hasSeries)
+              ? AppRoutes.webSeries
+              : (!hasMovies && !hasSeries && hasDramas)
+                  ? AppRoutes.microDrama
+                  : AppRoutes.movieListing;
+
           categorySections.add(
             _buildMediaSection(
               title: cat.name,
               items: items,
               onViewAll: () => Get.toNamed(
-                AppRoutes.movieListing,
+                targetRoute,
                 arguments: {
                   'category': cat.name,
                   'categoryId': cat.id,
@@ -2472,9 +2491,13 @@ class HomeTabPreviousDesign extends StatefulWidget {
 
 class _HomeTabPreviousDesignState extends State<HomeTabPreviousDesign> {
   int _currentBannerIndex = 0;
-  int _selectedTabIndex = 0; // 0 = For You, 1 = Movies, 2 = Web Series
+  int _selectedTabIndex = 0; // 0 = Web Series, 1 = Movies
 
-  final List<String> _tabLabels = ['For You', 'Movies', 'Web Series'];
+  final List<String> _tabLabels = [
+    // 'For You',
+    'Web Series',
+    'Movies',
+  ];
 
   // ─── GetX Controllers ────────────────────────────────────────────────────
   final HomeController _homeController = Get.find();
@@ -2533,14 +2556,14 @@ class _HomeTabPreviousDesignState extends State<HomeTabPreviousDesign> {
 
   Widget _buildContentForSelectedTab() {
     switch (_selectedTabIndex) {
+      // case 0:
+      //   return _buildForYouContent();
       case 0:
-        return _buildForYouContent();
+        return _buildSeriesContent();
       case 1:
         return _buildMoviesContent();
-      case 2:
-        return _buildSeriesContent();
       default:
-        return _buildForYouContent();
+        return _buildSeriesContent();
     }
   }
 

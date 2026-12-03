@@ -13,7 +13,7 @@ class MicroDramaController extends GetxController {
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = true.obs;
   int currentPage = 1;
-  static const int pageSize = 12;
+  static const int pageSize = 30;
 
   final detailDramaStatus = Status.init.obs;
   final Rx<MicrodramaDetailResponse?> dramaDetail = Rx(null);
@@ -31,7 +31,7 @@ class MicroDramaController extends GetxController {
     final result = await _api.allMicroDrama(page: 1, limit: pageSize);
     if (result != null) {
       allMicroDrama.value = result;
-      if (result.microdramas.length < pageSize) {
+      if (result.microdramas.isEmpty) {
         hasMore.value = false;
       }
       allMicroDramaStatus.value = Status.success;
@@ -56,9 +56,6 @@ class MicroDramaController extends GetxController {
             allMicroDrama.value = current.copyWith(microdramas: combined);
             currentPage = nextPage;
           } else {
-            hasMore.value = false;
-          }
-          if (result.microdramas.length < pageSize) {
             hasMore.value = false;
           }
         }

@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/enums.dart';
 import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
+import 'package:masti_adda_app/features/home/models/category_detail_model.dart';
+import 'package:masti_adda_app/features/home/models/category_model.dart';
 import 'package:masti_adda_app/features/movie/models/MovieModel.dart';
 import 'package:masti_adda_app/features/movie/repositories/movie_datasource.dart';
 import 'package:masti_adda_app/shared/models/like_dislike_response.dart';
@@ -12,7 +14,7 @@ class MovieController extends GetxController {
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = true.obs;
   int currentPage = 1;
-  static const int pageSize = 12;
+  static const int pageSize = 10;
 
   final movieDetailStatus = Status.init.obs;
   final Rx<MovieModel?> movieDetail = Rx(null);
@@ -48,6 +50,9 @@ class MovieController extends GetxController {
 
   void selectCategory(int index) {
     selectedCategoryIndex.value = index;
+    if (index != 0) {
+      _ensureCategoryMoviesLoaded();
+    }
   }
 
   void selectCategoryByName(String name, {String? slug}) {
@@ -160,7 +165,30 @@ class MovieController extends GetxController {
         if (m.isVisible && seenIds.add(m.id)) combinedList.add(m);
       }
     } else {
-      combinedList.addAll(allMovies.where((m) => m.isVisible));
+      for (final m in allMovies) {
+        if (m.isVisible && seenIds.add(m.id)) combinedList.add(m);
+      }
+    }
+
+    // Also include movie items from HomeController.categoryContents for the selected category
+    if (selectedCategory != 'All' && Get.isRegistered<HomeController>()) {
+      final homeCtrl = Get.find<HomeController>();
+      final cat = _findCategoryByName(selectedCategory);
+      if (cat != null) {
+        final apiItems = homeCtrl.categoryContents[cat.id] ?? [];
+        for (final c in apiItems) {
+          if (!c.isVisible || c.id.isEmpty) continue;
+          final t = c.type.toLowerCase().trim();
+          final isMovieType = t == 'movie' ||
+              (t.isEmpty &&
+                  !t.contains('series') &&
+                  !t.contains('drama') &&
+                  !t.contains('short'));
+          if (isMovieType && seenIds.add(c.id)) {
+            combinedList.add(_movieFromContentModel(c));
+          }
+        }
+      }
     }
 
     final matched = combinedList.where((movie) {
@@ -197,41 +225,131 @@ class MovieController extends GetxController {
     return matched;
   }
 
+  CategoryModel? _findCategoryByName(String catName) {
+    if (!Get.isRegistered<HomeController>()) return null;
+    final homeCtrl = Get.find<HomeController>();
+    String clean(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final target = clean(catName);
+    for (final cat in homeCtrl.categories) {
+      if (cat.name.toLowerCase() == catName.toLowerCase() ||
+          cat.slug.toLowerCase() == catName.toLowerCase() ||
+          (target.isNotEmpty &&
+              (clean(cat.name) == target || clean(cat.slug) == target))) {
+        return cat;
+      }
+    }
+    return null;
+  }
+
+  MovieModel _movieFromContentModel(ContentModel c) {
+    return MovieModel(
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      genre: c.genre,
+      releaseYear: c.releaseYear ?? 0,
+      duration: c.duration,
+      language: c.language,
+      poster: c.poster,
+      banner: c.banner,
+      isComingSoon: c.isComingSoon,
+      releaseDate: DateTime.tryParse(c.releaseDate ?? ''),
+      priority: c.priority,
+      videoUrl: '',
+      trailerUrl: '',
+      isPremium: c.isPremium,
+      rating: c.rating.toDouble(),
+      isPopular: false,
+      cast: c.cast,
+      category: c.category,
+      likes: c.likes,
+      dislikes: c.dislikes,
+      is18plus: c.is18plus,
+      isHide: c.isHide,
+      createdAt: DateTime.tryParse(c.createdAt) ?? DateTime.now(),
+      updatedAt: DateTime.tryParse(c.updatedAt) ?? DateTime.now(),
+      slug: c.slug,
+    );
+  }
+
   bool _matchesMovieCategoryName(MovieModel movie, String catName) {
     String clean(String s) =>
         s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     final target = clean(catName);
+    final cat = _findCategoryByName(catName);
+    final catId = cat?.id.trim() ?? '';
+    final catSlug = cat?.slug.trim().toLowerCase() ?? '';
+    final cleanSlug = clean(catSlug);
+
+    // Check if movie is explicitly in HomeController.categoryContents for this category
+    if (cat != null && Get.isRegistered<HomeController>()) {
+      final apiItems = Get.find<HomeController>().categoryContents[cat.id];
+      if (apiItems != null && apiItems.any((item) => item.id == movie.id)) {
+        return true;
+      }
+    }
+
+    bool matchesValue(String val) {
+      final v = val.trim();
+      if (v.isEmpty) return false;
+      final vLower = v.toLowerCase();
+      final vClean = clean(v);
+      return (catId.isNotEmpty && v == catId) ||
+          vLower == catName.toLowerCase() ||
+          (catSlug.isNotEmpty && vLower == catSlug) ||
+          (target.isNotEmpty && vClean == target) ||
+          (cleanSlug.isNotEmpty && vClean == cleanSlug);
+    }
 
     for (final c in movie.category) {
       if (c == null) continue;
       if (c is String) {
-        if (c.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(c) == target)) {
-          return true;
-        }
+        if (matchesValue(c)) return true;
       } else if (c is Map) {
+        final id = (c['_id'] ?? c['id'] ?? '').toString();
         final name = (c['name'] ?? '').toString();
         final slug = (c['slug'] ?? '').toString();
-        if (name.toLowerCase() == catName.toLowerCase() ||
-            slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(name) == target) ||
-            (target.isNotEmpty && clean(slug) == target)) {
+        if (matchesValue(id) || matchesValue(name) || matchesValue(slug)) {
           return true;
         }
       }
     }
     for (final g in movie.genre) {
-      if (g.toLowerCase() == catName.toLowerCase() ||
-          (target.isNotEmpty && clean(g) == target)) {
-        return true;
-      }
+      if (matchesValue(g)) return true;
     }
-    if (movie.slug.isNotEmpty &&
-        (movie.slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(movie.slug) == target))) {
+    if (movie.slug.isNotEmpty && matchesValue(movie.slug)) {
       return true;
     }
     return false;
+  }
+
+  bool _isLoadingCategoryPages = false;
+
+  Future<void> _ensureCategoryMoviesLoaded() async {
+    if (_isLoadingCategoryPages) return;
+    _isLoadingCategoryPages = true;
+    try {
+      // Ensure HomeController has fetched this category's content if missing
+      if (Get.isRegistered<HomeController>()) {
+        final homeCtrl = Get.find<HomeController>();
+        final cat = _findCategoryByName(currentCategoryName);
+        if (cat != null && (homeCtrl.categoryContents[cat.id]?.isEmpty ?? true)) {
+          await homeCtrl.refreshCategoryContent(cat.id);
+        }
+      }
+
+      int attempts = 0;
+      while (selectedCategoryIndex.value != 0 &&
+          hasMore.value &&
+          !isClosed &&
+          attempts < 30) {
+        attempts++;
+        await fetchMoreMovies();
+      }
+    } finally {
+      _isLoadingCategoryPages = false;
+    }
   }
 
   Future<void> fetchAllMovies() async {
@@ -241,10 +359,13 @@ class MovieController extends GetxController {
     try {
       final result = await _api.allMovie(page: 1, limit: pageSize);
       allMovies.assignAll(result);
-      if (result.length < pageSize) {
+      if (result.isEmpty) {
         hasMore.value = false;
       }
       allMoviesStatus.value = Status.success;
+      if (selectedCategoryIndex.value != 0 && hasMore.value) {
+        await _ensureCategoryMoviesLoaded();
+      }
     } catch (_) {
       allMoviesStatus.value = Status.error;
     }
@@ -264,9 +385,6 @@ class MovieController extends GetxController {
           allMovies.addAll(newItems);
           currentPage = nextPage;
         } else {
-          hasMore.value = false;
-        }
-        if (result.length < pageSize) {
           hasMore.value = false;
         }
       } else {

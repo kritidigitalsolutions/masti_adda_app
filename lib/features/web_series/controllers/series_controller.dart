@@ -1,6 +1,8 @@
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/enums.dart';
 import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
+import 'package:masti_adda_app/features/home/models/category_detail_model.dart';
+import 'package:masti_adda_app/features/home/models/category_model.dart';
 import 'package:masti_adda_app/features/web_series/datasource/series_datasource.dart';
 import 'package:masti_adda_app/features/web_series/model/SeriesModel.dart';
 import 'package:masti_adda_app/shared/models/like_dislike_response.dart';
@@ -12,7 +14,7 @@ class SeriesController extends GetxController {
   final RxBool isLoadingMore = false.obs;
   final RxBool hasMore = true.obs;
   int currentPage = 1;
-  static const int pageSize = 12;
+  static const int pageSize = 10;
 
   final seriesDetailStatus = Status.init.obs;
   final Rx<Series?> seriesDetail = Rx(null);
@@ -49,6 +51,9 @@ class SeriesController extends GetxController {
 
   void selectCategory(int index) {
     selectedCategoryIndex.value = index;
+    if (index != 0) {
+      _ensureCategorySeriesLoaded();
+    }
   }
 
   void selectCategoryByName(String name, {String? slug}) {
@@ -162,7 +167,28 @@ class SeriesController extends GetxController {
         if (s.isVisible && seenIds.add(s.id)) combinedList.add(s);
       }
     } else {
-      combinedList.addAll((allSeries.value?.series ?? []).where((s) => s.isVisible));
+      for (final s in (allSeries.value?.series ?? [])) {
+        if (s.isVisible && seenIds.add(s.id)) combinedList.add(s);
+      }
+    }
+
+    // Also include series items from HomeController.categoryContents for the selected category
+    if (selectedCategory != 'All' && Get.isRegistered<HomeController>()) {
+      final homeCtrl = Get.find<HomeController>();
+      final cat = _findCategoryByName(selectedCategory);
+      if (cat != null) {
+        final apiItems = homeCtrl.categoryContents[cat.id] ?? [];
+        for (final c in apiItems) {
+          if (!c.isVisible || c.id.isEmpty) continue;
+          final t = c.type.toLowerCase().trim();
+          final isSeriesType = t.contains('series') ||
+              t == 'webseries' ||
+              t == 'web_series';
+          if (isSeriesType && seenIds.add(c.id)) {
+            combinedList.add(_seriesFromContentModel(c));
+          }
+        }
+      }
     }
 
     final matched = combinedList.where((item) {
@@ -199,41 +225,132 @@ class SeriesController extends GetxController {
     return matched;
   }
 
+  CategoryModel? _findCategoryByName(String catName) {
+    if (!Get.isRegistered<HomeController>()) return null;
+    final homeCtrl = Get.find<HomeController>();
+    String clean(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final target = clean(catName);
+    for (final cat in homeCtrl.categories) {
+      if (cat.name.toLowerCase() == catName.toLowerCase() ||
+          cat.slug.toLowerCase() == catName.toLowerCase() ||
+          (target.isNotEmpty &&
+              (clean(cat.name) == target || clean(cat.slug) == target))) {
+        return cat;
+      }
+    }
+    return null;
+  }
+
+  Series _seriesFromContentModel(ContentModel c) {
+    return Series(
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      genre: c.genre,
+      releaseYear: c.releaseYear ?? 0,
+      duration: c.duration,
+      language: c.language,
+      poster: c.poster,
+      banner: c.banner,
+      isComingSoon: c.isComingSoon,
+      releaseDate: c.releaseDate,
+      trailerUrl: '',
+      isPremium: c.isPremium,
+      priority: c.priority,
+      rating: c.rating.toDouble(),
+      isPopular: false,
+      cast: c.cast,
+      category: c.category,
+      likes: c.likes,
+      dislikes: c.dislikes,
+      is18plus: c.is18plus,
+      isHide: c.isHide,
+      totalSeasons: 0,
+      totalEpisodes: 0,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+      slug: c.slug,
+      v: 0,
+      seasons: const [],
+    );
+  }
+
   bool _matchesSeriesCategoryName(Series series, String catName) {
     String clean(String s) =>
         s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     final target = clean(catName);
+    final cat = _findCategoryByName(catName);
+    final catId = cat?.id.trim() ?? '';
+    final catSlug = cat?.slug.trim().toLowerCase() ?? '';
+    final cleanSlug = clean(catSlug);
+
+    if (cat != null && Get.isRegistered<HomeController>()) {
+      final apiItems = Get.find<HomeController>().categoryContents[cat.id];
+      if (apiItems != null && apiItems.any((item) => item.id == series.id)) {
+        return true;
+      }
+    }
+
+    bool matchesValue(String val) {
+      final v = val.trim();
+      if (v.isEmpty) return false;
+      final vLower = v.toLowerCase();
+      final vClean = clean(v);
+      return (catId.isNotEmpty && v == catId) ||
+          vLower == catName.toLowerCase() ||
+          (catSlug.isNotEmpty && vLower == catSlug) ||
+          (target.isNotEmpty && vClean == target) ||
+          (cleanSlug.isNotEmpty && vClean == cleanSlug);
+    }
 
     for (final c in series.category) {
       if (c == null) continue;
       if (c is String) {
-        if (c.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(c) == target)) {
-          return true;
-        }
+        if (matchesValue(c)) return true;
       } else if (c is Map) {
+        final id = (c['_id'] ?? c['id'] ?? '').toString();
         final name = (c['name'] ?? '').toString();
         final slug = (c['slug'] ?? '').toString();
-        if (name.toLowerCase() == catName.toLowerCase() ||
-            slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(name) == target) ||
-            (target.isNotEmpty && clean(slug) == target)) {
+        if (matchesValue(id) || matchesValue(name) || matchesValue(slug)) {
           return true;
         }
       }
     }
     for (final g in series.genre) {
-      if (g.toLowerCase() == catName.toLowerCase() ||
-          (target.isNotEmpty && clean(g) == target)) {
-        return true;
-      }
+      if (matchesValue(g)) return true;
     }
-    if (series.slug.isNotEmpty &&
-        (series.slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(series.slug) == target))) {
+    if (series.slug.isNotEmpty && matchesValue(series.slug)) {
       return true;
     }
     return false;
+  }
+
+  bool _isLoadingCategoryPages = false;
+
+  Future<void> _ensureCategorySeriesLoaded() async {
+    if (_isLoadingCategoryPages) return;
+    _isLoadingCategoryPages = true;
+    try {
+      if (Get.isRegistered<HomeController>()) {
+        final homeCtrl = Get.find<HomeController>();
+        final cat = _findCategoryByName(currentCategoryName);
+        if (cat != null && (homeCtrl.categoryContents[cat.id]?.isEmpty ?? true)) {
+          await homeCtrl.refreshCategoryContent(cat.id);
+        }
+      }
+
+      int attempts = 0;
+      while (selectedCategoryIndex.value != 0 &&
+          hasMore.value &&
+          !isClosed &&
+          attempts < 30) {
+        attempts++;
+        await fetchMoreSeries();
+      }
+    } finally {
+      _isLoadingCategoryPages = false;
+    }
   }
 
   // ── Actions ───────────────────────────────────────────────────────────────
@@ -244,10 +361,14 @@ class SeriesController extends GetxController {
     final result = await _api.allSeries(page: 1, limit: pageSize);
     if (result != null) {
       allSeries.value = result;
-      if (result.series.length < pageSize) {
+      if (result.series.isEmpty ||
+          (result.pages > 0 && currentPage >= result.pages)) {
         hasMore.value = false;
       }
       allSeriesStatus.value = Status.success;
+      if (selectedCategoryIndex.value != 0 && hasMore.value) {
+        await _ensureCategorySeriesLoaded();
+      }
     } else {
       allSeriesStatus.value = Status.error;
     }
@@ -269,10 +390,10 @@ class SeriesController extends GetxController {
           final updatedList = List<Series>.from(existingList)..addAll(newItems);
           allSeries.value = allSeries.value?.copyWith(series: updatedList);
           currentPage = nextPage;
+          if (result.pages > 0 && currentPage >= result.pages) {
+            hasMore.value = false;
+          }
         } else {
-          hasMore.value = false;
-        }
-        if (result.series.length < pageSize) {
           hasMore.value = false;
         }
       } else {

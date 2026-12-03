@@ -11,13 +11,22 @@ bool _parseBool(dynamic val) {
 
 class SeriesResponse {
   final bool success;
+  final int page;
+  final int pages;
   final List<Series> series;
 
-  const SeriesResponse({required this.success, required this.series});
+  const SeriesResponse({
+    required this.success,
+    this.page = 0,
+    this.pages = 0,
+    required this.series,
+  });
 
   factory SeriesResponse.fromJson(Map<String, dynamic> json) {
     return SeriesResponse(
       success: json['success'] ?? false,
+      page: (json['page'] is num) ? (json['page'] as num).toInt() : 0,
+      pages: (json['pages'] is num) ? (json['pages'] as num).toInt() : 0,
       series:
           (json['series'] as List<dynamic>?)
               ?.map((e) => Series.fromJson(e))
@@ -30,13 +39,22 @@ class SeriesResponse {
   Map<String, dynamic> toJson() {
     return {
       'success': success,
+      'page': page,
+      'pages': pages,
       'series': series.map((e) => e.toJson()).toList(),
     };
   }
 
-  SeriesResponse copyWith({bool? success, List<Series>? series}) {
+  SeriesResponse copyWith({
+    bool? success,
+    int? page,
+    int? pages,
+    List<Series>? series,
+  }) {
     return SeriesResponse(
       success: success ?? this.success,
+      page: page ?? this.page,
+      pages: pages ?? this.pages,
       series: series ?? this.series,
     );
   }

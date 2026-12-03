@@ -1,5 +1,5 @@
 class AppUrl {
-  // static const String baseUrl = 'http://192.168.1.29:5000';
+  // static const String baseUrl = 'http://192.168.1.18:5000';
   static const String baseUrl = 'https://api.mastiadda.in';
   // static const String webBaseUrl = 'http://192.168.1.2:3000';
   // static const String webBaseUrl = 'http://192.168.1.2:5000';

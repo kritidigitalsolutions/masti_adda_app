@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/enums.dart';
 import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
+import 'package:masti_adda_app/features/home/models/category_detail_model.dart';
+import 'package:masti_adda_app/features/home/models/category_model.dart';
 import 'package:masti_adda_app/features/home/widgets/continue_watching_helper.dart';
 import 'package:masti_adda_app/features/micro_drama/controllers/continue_watching_controller.dart';
 import 'package:masti_adda_app/features/micro_drama/controllers/micro_drama_controller.dart';
@@ -82,39 +84,99 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
     }
   }
 
+  CategoryModel? _findCategoryByName(String catName) {
+    if (!Get.isRegistered<HomeController>()) return null;
+    final homeCtrl = Get.find<HomeController>();
+    String clean(String s) =>
+        s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final target = clean(catName);
+    for (final cat in homeCtrl.categories) {
+      if (cat.name.toLowerCase() == catName.toLowerCase() ||
+          cat.slug.toLowerCase() == catName.toLowerCase() ||
+          (target.isNotEmpty &&
+              (clean(cat.name) == target || clean(cat.slug) == target))) {
+        return cat;
+      }
+    }
+    return null;
+  }
+
+  Microdrama _dramaFromContentModel(ContentModel c) {
+    return Microdrama(
+      id: c.id,
+      title: c.title,
+      description: c.description,
+      releaseYear: c.releaseYear,
+      releaseDate: c.releaseDate ?? '',
+      duration: c.duration,
+      rating: c.rating,
+      genre: c.genre,
+      language: c.language,
+      poster: c.poster,
+      banner: c.banner,
+      trailerUrl: '',
+      isComingSoon: c.isComingSoon,
+      totalEpisodes: 0,
+      totalViews: 0,
+      isPremium: c.isPremium,
+      priority: c.priority,
+      status: '',
+      cast: c.cast,
+      category: c.category,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+      slug: c.slug,
+      v: 0,
+      isPublished: c.isPublished,
+      isHide: c.isHide,
+    );
+  }
+
   bool _matchesDramaCategoryName(Microdrama drama, String catName) {
     String clean(String s) =>
         s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
     final target = clean(catName);
+    final cat = _findCategoryByName(catName);
+    final catId = cat?.id.trim() ?? '';
+    final catSlug = cat?.slug.trim().toLowerCase() ?? '';
+    final cleanSlug = clean(catSlug);
+
+    if (cat != null && Get.isRegistered<HomeController>()) {
+      final apiItems = Get.find<HomeController>().categoryContents[cat.id];
+      if (apiItems != null && apiItems.any((item) => item.id == drama.id)) {
+        return true;
+      }
+    }
+
+    bool matchesValue(String val) {
+      final v = val.trim();
+      if (v.isEmpty) return false;
+      final vLower = v.toLowerCase();
+      final vClean = clean(v);
+      return (catId.isNotEmpty && v == catId) ||
+          vLower == catName.toLowerCase() ||
+          (catSlug.isNotEmpty && vLower == catSlug) ||
+          (target.isNotEmpty && vClean == target) ||
+          (cleanSlug.isNotEmpty && vClean == cleanSlug);
+    }
 
     for (final c in drama.category) {
       if (c == null) continue;
       if (c is String) {
-        if (c.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(c) == target)) {
-          return true;
-        }
+        if (matchesValue(c)) return true;
       } else if (c is Map) {
+        final id = (c['_id'] ?? c['id'] ?? '').toString();
         final name = (c['name'] ?? '').toString();
         final slug = (c['slug'] ?? '').toString();
-        if (name.toLowerCase() == catName.toLowerCase() ||
-            slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(name) == target) ||
-            (target.isNotEmpty && clean(slug) == target)) {
+        if (matchesValue(id) || matchesValue(name) || matchesValue(slug)) {
           return true;
         }
       }
     }
     for (final g in drama.genre) {
-      final gStr = g.toString();
-      if (gStr.toLowerCase() == catName.toLowerCase() ||
-          (target.isNotEmpty && clean(gStr) == target)) {
-        return true;
-      }
+      if (matchesValue(g.toString())) return true;
     }
-    if (drama.slug.isNotEmpty &&
-        (drama.slug.toLowerCase() == catName.toLowerCase() ||
-            (target.isNotEmpty && clean(drama.slug) == target))) {
+    if (drama.slug.isNotEmpty && matchesValue(drama.slug)) {
       return true;
     }
     return false;
@@ -122,7 +184,34 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
 
   List<Microdrama> _filteredDramas(List<Microdrama> allDramas) {
     final catName = currentCategoryName;
-    final matched = allDramas.where((d) {
+    final Set<String> seenIds = {};
+    final List<Microdrama> combined = [];
+
+    for (final d in allDramas) {
+      if (d.isVisible && seenIds.add(d.id)) {
+        combined.add(d);
+      }
+    }
+
+    if (catName != 'All' && Get.isRegistered<HomeController>()) {
+      final homeCtrl = Get.find<HomeController>();
+      final cat = _findCategoryByName(catName);
+      if (cat != null) {
+        final apiItems = homeCtrl.categoryContents[cat.id] ?? [];
+        for (final c in apiItems) {
+          if (!c.isVisible || c.id.isEmpty) continue;
+          final t = c.type.toLowerCase().trim();
+          final isDramaType = t.contains('drama') ||
+              t.contains('micro') ||
+              t.contains('short');
+          if (isDramaType && seenIds.add(c.id)) {
+            combined.add(_dramaFromContentModel(c));
+          }
+        }
+      }
+    }
+
+    final matched = combined.where((d) {
       if (!d.isVisible) return false;
       if (catName == 'All') return true;
       return _matchesDramaCategoryName(d, catName);
@@ -136,8 +225,38 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
     return matched;
   }
 
+  bool _isLoadingCategoryPages = false;
+
+  Future<void> _ensureCategoryDramasLoaded() async {
+    if (_isLoadingCategoryPages) return;
+    _isLoadingCategoryPages = true;
+    try {
+      if (Get.isRegistered<HomeController>()) {
+        final homeCtrl = Get.find<HomeController>();
+        final cat = _findCategoryByName(currentCategoryName);
+        if (cat != null && (homeCtrl.categoryContents[cat.id]?.isEmpty ?? true)) {
+          await homeCtrl.refreshCategoryContent(cat.id);
+        }
+      }
+
+      int attempts = 0;
+      while (selectedCategoryIndex.value != 0 &&
+          _controller.hasMore.value &&
+          mounted &&
+          attempts < 30) {
+        attempts++;
+        await _controller.fetchMoreMicroDrama();
+      }
+    } finally {
+      _isLoadingCategoryPages = false;
+    }
+  }
+
   void _onCategorySelected(int index) {
     selectedCategoryIndex.value = index;
+    if (index != 0) {
+      _ensureCategoryDramasLoaded();
+    }
   }
 
   @override
@@ -167,8 +286,11 @@ class _MicroDramaScreenState extends State<MicroDramaScreen> {
     }
 
     _scrollController.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _controller.fetchAllMicroDrama();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _controller.fetchAllMicroDrama();
+      if (selectedCategoryIndex.value != 0 && _controller.hasMore.value) {
+        _ensureCategoryDramasLoaded();
+      }
       _cwController.fetchContinueWatching();
     });
   }

@@ -26,9 +26,9 @@ class HomeController extends GetxController {
   RxInt get selectedIndex => pageIndex;
 
   final List<String> tabs = [
-    'For You',
-    'Movies',
+    // 'For You',
     'Web Series',
+    'Movies',
   ];
 
   // ── Continue Watching via shared controller ──────────────────────────────
@@ -99,12 +99,15 @@ class HomeController extends GetxController {
     }
   }
 
+  Future<void> refreshCategoryContent(String categoryId) =>
+      _fetchCategoryContent(categoryId);
+
   Future<void> _fetchCategoryContent(String categoryId) async {
     try {
       final response = await _homeDatasource.categoryDetail(
         id: categoryId,
         page: 0,
-        size: 20,
+        size: 100,
       );
       if (response != null && response.content.isNotEmpty) {
         final visible = response.content.where((c) => c.isVisible).toList();
