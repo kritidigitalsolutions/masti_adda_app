@@ -9,12 +9,14 @@ import 'package:masti_adda_app/features/micro_drama/controllers/continue_watchin
 import 'package:masti_adda_app/features/movie/controllers/movie_controller.dart';
 import 'package:masti_adda_app/features/profile/controllers/subscription_status_controller.dart';
 import 'package:masti_adda_app/features/web_series/controllers/episode_controller.dart';
+import 'package:masti_adda_app/features/web_series/datasource/series_datasource.dart';
 import 'package:masti_adda_app/shared/widgets/app_back_button.dart';
 import 'package:masti_adda_app/utils/helpers.dart';
 import 'package:masti_adda_app/utils/text_style.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../constants/enums.dart';
+import '../../web_series/model/episode_response.dart';
 
 class MoviePlayerScreen extends StatefulWidget {
   const MoviePlayerScreen({
@@ -59,10 +61,15 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
   Timer? _progressTimer; // fires every 15 s to save progress
   Timer? _hideControlsTimer;
   ContinueWatchingController? _cwController;
+  String? currentEpisodeId;
+  String? _currentTitle;
 
   @override
   void initState() {
     super.initState();
+    currentEpisodeId = widget.episodeId;
+    _currentTitle = widget.title;
+
     // Default to fullscreen landscape mode on playback start
     _isFullscreen = true;
     _lockLandscape();
@@ -71,6 +78,20 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
     _cwController = Get.isRegistered<ContinueWatchingController>()
         ? Get.find<ContinueWatchingController>()
         : null;
+
+    if (_episodeController == null) {
+      _episodeController = Get.isRegistered<EpisodeController>()
+          ? Get.find<EpisodeController>()
+          : Get.put(EpisodeController());
+    }
+
+    ever(_episodeController!.allEpisode, (_) {
+      if (mounted) setState(() {});
+    });
+
+    if (widget.contentId != null && widget.contentId!.isNotEmpty) {
+      _episodeController!.fetchAllEpisodes(widget.contentId!);
+    }
 
     // Check if downloaded locally for offline playback first
     final targetId = widget.episodeId ?? widget.contentId;
@@ -102,7 +123,11 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
         return;
       }
 
-      _episodeController = Get.put(EpisodeController());
+      if (_episodeController == null) {
+        _episodeController = Get.isRegistered<EpisodeController>()
+            ? Get.find<EpisodeController>()
+            : Get.put(EpisodeController());
+      }
 
       _statusWorker = ever(_episodeController!.detailEpisodeStatus, (
         Status status,
@@ -110,6 +135,11 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
         if (status == Status.success &&
             _episodeController!.episodeDetail.value != null) {
           final episodeDetailVal = _episodeController!.episodeDetail.value!;
+          final seriesId = episodeDetailVal.episode.seriesId;
+          if (seriesId.isNotEmpty && (_episodeController!.allEpisode.value?.episodes.isEmpty ?? true)) {
+            _episodeController!.fetchAllEpisodes(seriesId);
+          }
+
           if (episodeDetailVal.episode.isPremium) {
             final subController =
                 Get.isRegistered<SubscriptionStatusController>()
@@ -543,6 +573,7 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
     final args =
         ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
     final title =
+        _currentTitle ??
         widget.title ??
         args?['title'] as String? ??
         (_episodeController?.episodeDetail.value?.episode.title) ??
@@ -593,6 +624,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
                         seekTo: _seekTo,
                         formatDuration: _formatDuration,
                         changeQuality: _changeQuality,
+                        hasNextEpisode: _hasNextEpisode,
+                        onNext: _playNextEpisode,
                       ),
                     )
                   : Column(
@@ -630,6 +663,8 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
                                 seekTo: _seekTo,
                                 formatDuration: _formatDuration,
                                 changeQuality: _changeQuality,
+                                hasNextEpisode: _hasNextEpisode,
+                                onNext: _playNextEpisode,
                               ),
                             ),
                           ),
@@ -641,6 +676,132 @@ class _MoviePlayerScreenState extends State<MoviePlayerScreen> {
         ),
       ),
     );
+  }
+
+  List<Episode> get _episodes {
+    if (_episodeController == null) return [];
+    final allEp = _episodeController!.allEpisode.value?.episodes;
+    if (allEp == null || allEp.isEmpty) return [];
+    final sorted = List<Episode>.from(allEp)
+      ..sort((a, b) => a.episodeNumber.compareTo(b.episodeNumber));
+    return sorted;
+  }
+
+  bool get _hasNextEpisode {
+    final list = _episodes;
+    if (list.isEmpty) return false;
+    final currentId = currentEpisodeId ?? widget.episodeId;
+    if (currentId == null) return false;
+    final index = list.indexWhere((e) => e.id == currentId);
+    return index >= 0 && index < list.length - 1;
+  }
+
+  void _playNextEpisode() async {
+    final list = _episodes;
+    if (list.isEmpty) return;
+    final currentId = currentEpisodeId ?? widget.episodeId;
+    if (currentId == null) return;
+    final index = list.indexWhere((e) => e.id == currentId);
+    if (index >= 0 && index < list.length - 1) {
+      final nextEp = list[index + 1];
+      final isPrem = nextEp.isPremium || nextEp.isLocked;
+      if (isPrem) {
+        final playable = await checkPlayable(
+          context,
+          isPremium: true,
+          title: nextEp.title.isNotEmpty ? nextEp.title : 'Episode ${nextEp.episodeNumber}',
+        );
+        if (!playable) return;
+      }
+      _loadAndPlayEpisode(
+        nextEp.id,
+        nextEp.title.isNotEmpty ? nextEp.title : 'Episode ${nextEp.episodeNumber}',
+      );
+    }
+  }
+
+  Future<void> _loadAndPlayEpisode(String episodeId, String newTitle) async {
+    _progressTimer?.cancel();
+    _videoController?.dispose();
+    _videoController = null;
+
+    if (mounted) {
+      setState(() {
+        currentEpisodeId = episodeId;
+        _currentTitle = newTitle;
+        _isLoading = true;
+        _errorMessage = null;
+        _isInitialized = false;
+        _isPlaying = false;
+        _position = Duration.zero;
+        _duration = Duration.zero;
+        _qualityUrls.clear();
+        _selectedQuality = 'Auto';
+      });
+    }
+
+    String? localEpPath;
+    if (Get.isRegistered<AppDownloadService>()) {
+      localEpPath = AppDownloadService.to.getLocalFilePath(episodeId);
+    }
+    if (localEpPath != null && File(localEpPath).existsSync()) {
+      _qualityUrls['Offline'] = localEpPath;
+      _selectedQuality = 'Offline';
+      _initializePlayer(localEpPath);
+      return;
+    }
+
+    if (_episodeController == null) {
+      _episodeController = Get.put(EpisodeController());
+    }
+
+    final result = await SeriesDatasource().singleEpisode(id: episodeId);
+    if (result != null) {
+      _episodeController!.episodeDetail.value = result;
+      final episodeDetailVal = result;
+      if (episodeDetailVal.episode.isPremium) {
+        final subController = Get.isRegistered<SubscriptionStatusController>()
+            ? Get.find<SubscriptionStatusController>()
+            : Get.put(SubscriptionStatusController());
+        if (!subController.isPremiumUser.value) {
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              _errorMessage = 'Premium subscription required';
+            });
+            showPremiumPrompt(context, title: episodeDetailVal.episode.title);
+          }
+          return;
+        }
+      }
+
+      String? localEp;
+      if (Get.isRegistered<AppDownloadService>()) {
+        localEp = AppDownloadService.to.getLocalFilePath(episodeId);
+      }
+      final isOffline = localEp != null && File(localEp).existsSync();
+      final videoUrl = isOffline ? localEp : formatMediaUrl(episodeDetailVal.episode.videoUrl);
+
+      if (videoUrl.isNotEmpty) {
+        _qualityUrls[isOffline ? 'Offline' : 'Auto'] = videoUrl;
+        _selectedQuality = isOffline ? 'Offline' : 'Auto';
+        _initializePlayer(videoUrl);
+      } else {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'No video URL available';
+          });
+        }
+      }
+    } else {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Failed to load episode details';
+        });
+      }
+    }
   }
 
   void _changeQuality(String quality) {
@@ -722,6 +883,8 @@ class _PlayerSurface extends StatelessWidget {
   final void Function(double) seekTo;
   final String Function(Duration) formatDuration;
   final void Function(String) changeQuality;
+  final bool hasNextEpisode;
+  final VoidCallback onNext;
 
   const _PlayerSurface({
     required this.title,
@@ -751,6 +914,8 @@ class _PlayerSurface extends StatelessWidget {
     required this.seekTo,
     required this.formatDuration,
     required this.changeQuality,
+    required this.hasNextEpisode,
+    required this.onNext,
   });
 
   @override
@@ -866,6 +1031,8 @@ class _PlayerSurface extends StatelessWidget {
                 seekTo: seekTo,
                 formatDuration: formatDuration,
                 changeQuality: changeQuality,
+                hasNextEpisode: hasNextEpisode,
+                onNext: onNext,
               ),
           ],
         ),
@@ -895,6 +1062,8 @@ class _ControlsOverlay extends StatelessWidget {
   final void Function(double) seekTo;
   final String Function(Duration) formatDuration;
   final void Function(String) changeQuality;
+  final bool hasNextEpisode;
+  final VoidCallback onNext;
 
   const _ControlsOverlay({
     required this.title,
@@ -917,6 +1086,8 @@ class _ControlsOverlay extends StatelessWidget {
     required this.seekTo,
     required this.formatDuration,
     required this.changeQuality,
+    required this.hasNextEpisode,
+    required this.onNext,
   });
 
   @override
@@ -1049,6 +1220,36 @@ class _ControlsOverlay extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    if (hasNextEpisode)
+                      GestureDetector(
+                        onTap: onNext,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryColor,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.skip_next_rounded,
+                                color: AppColors.black,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Next',
+                                style: text12(
+                                  color: AppColors.black,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     _SmallAction(
                       icon: isMuted
                           ? Icons.volume_off_rounded

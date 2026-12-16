@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/enums.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/features/audio_play/views/audio_stories_screen.dart';
 import 'package:masti_adda_app/features/home/controllers/content_controller.dart';
 import 'package:masti_adda_app/features/home/models/content_model.dart';
@@ -51,6 +52,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
       if (query == _currentQuery.value) return;
       _currentQuery.value = query;
       _contentController.searchContent(query);
+      if (query.isNotEmpty) {
+        MetaEventsService.trackSearch(query: query);
+      }
     });
   }
 

@@ -27,6 +27,7 @@ import 'package:masti_adda_app/routes/app_routes.dart';
 import 'package:masti_adda_app/shared/widgets/bottom_nav_bar.dart';
 import 'package:masti_adda_app/web/screens/home/web_home_screen.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/firebase_service.dart';
 import 'package:masti_adda_app/web/routes/web_pages.dart';
 import 'package:masti_adda_app/web/routes/web_routes.dart';
@@ -43,51 +44,57 @@ void main() async {
   await Hive.initFlutter();
   await Hive.openBox('appBox');
 
-  if (!kIsWeb) {
-    final notificationService = Get.put(NotificationService(), permanent: true);
-    await notificationService.init();
-
-    // Initialize universal offline media download manager
-    final appDownloadService = Get.put(AppDownloadService(), permanent: true);
-    await appDownloadService.init();
-
-    final audioDownloadService = Get.put(
-      AudioDownloadService(),
-      permanent: true,
-    );
-    await audioDownloadService.init();
-
-    // Initialize audio_service — registers the background service & notification
-    final audioHandler = await AudioService.init(
-      builder: () => GolodoliAudioHandler(),
-      config: const AudioServiceConfig(
-        androidNotificationChannelId: 'com.golidoli.audio.channel',
-        androidNotificationChannelName: 'Masti Adda Audio',
-        androidStopForegroundOnPause:
-            true, // stop foreground when paused (battery friendly)
-        androidNotificationIcon: 'mipmap/ic_launcher',
-        androidShowNotificationBadge: true,
-        fastForwardInterval: Duration(seconds: 10),
-        rewindInterval: Duration(seconds: 10),
-      ),
-    );
-
-    // Wire handler to AudioPlayerController singleton
-    AudioPlayerController.setHandler(audioHandler);
-    Get.put(AudioPlayerController(), permanent: true);
-
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: AppColors.backgroundColor,
-        systemNavigationBarIconBrightness: Brightness.light,
-      ),
-    );
-  }
+  // Initialize Meta (Facebook) App Events / Pixel SDK
+  await MetaEventsService.initialize();
 
   runApp(const MyApp());
+
+  if (!kIsWeb) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final notificationService = Get.put(NotificationService(), permanent: true);
+        await notificationService.init();
+
+        final appDownloadService = Get.put(AppDownloadService(), permanent: true);
+        await appDownloadService.init();
+
+        final audioDownloadService = Get.put(
+          AudioDownloadService(),
+          permanent: true,
+        );
+        await audioDownloadService.init();
+
+        // Initialize audio_service — registers the background service & notification
+        final audioHandler = await AudioService.init(
+          builder: () => GolodoliAudioHandler(),
+          config: const AudioServiceConfig(
+            androidNotificationChannelId: 'com.golidoli.audio.channel',
+            androidNotificationChannelName: 'Masti Adda Audio',
+            androidStopForegroundOnPause: true,
+            androidNotificationIcon: 'mipmap/ic_launcher',
+            androidShowNotificationBadge: true,
+            fastForwardInterval: Duration(seconds: 10),
+            rewindInterval: Duration(seconds: 10),
+          ),
+        );
+
+        AudioPlayerController.setHandler(audioHandler);
+        Get.put(AudioPlayerController(), permanent: true);
+
+        SystemChrome.setSystemUIOverlayStyle(
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+            systemNavigationBarColor: AppColors.backgroundColor,
+            systemNavigationBarIconBrightness: Brightness.light,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Error initializing background services: $e');
+      }
+    });
+  }
 }
 
 class AppWebScrollBehavior extends MaterialScrollBehavior {

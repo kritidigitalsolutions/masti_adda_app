@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:masti_adda_app/constants/app_url.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/storage_service.dart';
 import 'package:masti_adda_app/features/home/controllers/home_controller.dart';
 import 'package:masti_adda_app/features/micro_drama/controllers/micro_drama_controller.dart';
@@ -132,6 +133,8 @@ class PaymentController extends GetxController with WidgetsBindingObserver {
       // Only show success notification if user has newly gained active subscription
       if (showSuccessSnackbarOnlyIfNewlyActivated) {
         if (!_wasPremiumBeforeRedirect && isSubscribed) {
+          MetaEventsService.trackSubscribe(price: 0.0, planName: 'VIP Plan');
+          MetaEventsService.trackPurchase(amount: 0.0, currency: 'INR');
           Get.snackbar(
             'Subscription Active',
             'Your VIP subscription is successfully active!',

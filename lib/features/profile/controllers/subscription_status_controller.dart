@@ -28,6 +28,13 @@ class SubscriptionStatusController extends GetxController {
     try {
       isLoading.value = true;
 
+      final token = await StorageService.getToken();
+      if (token == null || token.isEmpty) {
+        isPremiumUser.value = false;
+        subscriptionStatus.value = null;
+        return;
+      }
+
       // Only verify pending payment if explicitly requested (e.g. returning from payment gateway or manual refresh)
       if (verify) {
         final pending = await StorageService.getPendingPayment();

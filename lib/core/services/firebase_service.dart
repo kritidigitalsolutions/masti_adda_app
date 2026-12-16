@@ -127,7 +127,10 @@ class NotificationService extends GetxController {
     }
 
     _loadNotifications();
-    fetchNotifications(); // Fetch notifications & unread count from server
+    final token = await StorageService.getToken();
+    if (token != null && token.isNotEmpty) {
+      fetchNotifications(); // Fetch notifications & unread count from server
+    }
     print("🚀 NotificationService INIT COMPLETED");
   }
 
@@ -191,6 +194,9 @@ class NotificationService extends GetxController {
   /// 📥 Fetch Notifications and Unread Count from Backend
   Future<void> fetchNotifications() async {
     try {
+      final token = await StorageService.getToken();
+      if (token == null || token.isEmpty) return;
+
       isLoading.value = true;
       final response = await _repository.fetchNotifications();
 
@@ -239,6 +245,9 @@ class NotificationService extends GetxController {
   /// 📥 Fetch Unread Notifications Count from Backend
   Future<void> fetchUnreadCount() async {
     try {
+      final token = await StorageService.getToken();
+      if (token == null || token.isEmpty) return;
+
       final response = await _repository.fetchUnreadCount();
       if (response != null && response['success'] == true) {
         unreadCount.value = response['unreadCount'] ?? 0;

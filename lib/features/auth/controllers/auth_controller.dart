@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/apple_auth_service.dart';
 import 'package:masti_adda_app/core/services/firebase_service.dart';
 import 'package:masti_adda_app/core/services/google_auth_service.dart';
@@ -431,6 +432,7 @@ class AuthController extends GetxController {
 
       if (result.success) {
         _timer?.cancel();
+        MetaEventsService.trackCompleteRegistration(registrationMethod: 'OTP');
 
         // Sync FCM token directly to backend
         try {

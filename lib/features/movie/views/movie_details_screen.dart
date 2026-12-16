@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/app_download_service.dart';
 import 'package:masti_adda_app/features/movie/controllers/movie_controller.dart';
 import 'package:masti_adda_app/utils/helpers.dart';
@@ -42,6 +43,10 @@ class _MovieDetailsScreenState extends State<MovieDetailsScreen> {
     _controller = Get.find<MovieController>();
     if (widget.id != null) {
       _controller.fetchMovieDetail(widget.id!);
+      MetaEventsService.trackViewContent(
+        contentId: widget.id.toString(),
+        contentType: 'movie',
+      );
     }
   }
 

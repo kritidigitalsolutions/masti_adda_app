@@ -30,9 +30,20 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.163739706839-ffsbr3rfqb36t4moacdv48v1lu6hb8kh</string>
+				<string>fb2053683998513327</string>
 			</array>
 		</dict>
 	</array>
+	<key>FacebookAppID</key>
+	<string>2053683998513327</string>
+	<key>FacebookClientToken</key>
+	<string>2fe6aec5194490d3e53d68f9c3e29a3a</string>
+	<key>FacebookDisplayName</key>
+	<string>Masti Adda</string>
+	<key>FacebookAutoLogAppEventsEnabled</key>
+	<true/>
+	<key>FacebookAdvertiserIDCollectionEnabled</key>
+	<true/>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSApplicationQueriesSchemes</key>
@@ -42,6 +53,9 @@
 		<string>tel</string>
 		<string>mailto</string>
 		<string>sms</string>
+		<string>whatsapp</string>
+		<string>fbapi</string>
+		<string>fb-messenger-share-api</string>
 		<string>whatsapp</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>

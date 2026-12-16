@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/app_download_service.dart';
 import 'package:masti_adda_app/features/web_series/controllers/series_controller.dart';
 import 'package:masti_adda_app/features/web_series/controllers/episode_controller.dart';
@@ -44,6 +45,10 @@ class _WebSeriesDetailScreenState extends State<WebSeriesDetailScreen> {
     super.initState();
     _seriesController.fetchSeriesDetail(widget.id);
     _episodeController.fetchAllEpisodes(widget.id);
+    MetaEventsService.trackViewContent(
+      contentId: widget.id,
+      contentType: 'web_series',
+    );
   }
 
   @override
