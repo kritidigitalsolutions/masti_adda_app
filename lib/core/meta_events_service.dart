@@ -10,14 +10,21 @@ class MetaEventsService {
   static Future<void> initialize() async {
     try {
       if (!kIsWeb) {
+        debugPrint('[MetaEventsService] Initializing Meta Mobile SDK...');
         await _facebookAppEvents.setAutoLogAppEventsEnabled(true);
+        debugPrint('[MetaEventsService] AutoLogAppEvents enabled');
         await _facebookAppEvents.setAdvertiserTracking(enabled: true);
-        debugPrint('[MetaEventsService] Mobile SDK Initialized successfully');
+        debugPrint('[MetaEventsService] AdvertiserTracking enabled');
+        final anonId = await _facebookAppEvents.getAnonymousId();
+        debugPrint(
+          '[MetaEventsService] ✅ Mobile SDK Initialized properly! Anonymous ID: ',
+        );
       } else {
         debugPrint('[MetaEventsService] Web Pixel Initialized');
       }
-    } catch (e) {
-      debugPrint('[MetaEventsService] Error initializing Meta SDK: $e');
+    } catch (e, stack) {
+      debugPrint('[MetaEventsService] ❌ Error initializing Meta SDK: $e');
+      debugPrint('[MetaEventsService] Stack: $stack');
     }
   }
 
@@ -33,7 +40,9 @@ class MetaEventsService {
           parameters: parameters,
         );
       }
-      debugPrint('[MetaEventsService] Tracked Event: $eventName, Params: $parameters');
+      debugPrint(
+        '[MetaEventsService] Tracked Event: $eventName, Params: $parameters',
+      );
     } catch (e) {
       debugPrint('[MetaEventsService] Error tracking event $eventName: $e');
     }
@@ -69,7 +78,9 @@ class MetaEventsService {
           price: value ?? 0.0,
         );
       }
-      debugPrint('[MetaEventsService] Tracked ViewContent: $contentId ($contentType)');
+      debugPrint(
+        '[MetaEventsService] Tracked ViewContent: $contentId ($contentType)',
+      );
     } catch (e) {
       debugPrint('[MetaEventsService] Error tracking ViewContent: $e');
       await trackEvent('ViewContent', parameters: params);
@@ -109,11 +120,10 @@ class MetaEventsService {
       debugPrint('[MetaEventsService] Tracked Purchase: $amount $currency');
     } catch (e) {
       debugPrint('[MetaEventsService] Error tracking Purchase: $e');
-      await trackEvent('Purchase', parameters: {
-        'value': amount,
-        'currency': currency,
-        ...?parameters,
-      });
+      await trackEvent(
+        'Purchase',
+        parameters: {'value': amount, 'currency': currency, ...?parameters},
+      );
     }
   }
 
@@ -127,12 +137,15 @@ class MetaEventsService {
           registrationMethod: registrationMethod,
         );
       }
-      debugPrint('[MetaEventsService] Tracked CompleteRegistration via $registrationMethod');
+      debugPrint(
+        '[MetaEventsService] Tracked CompleteRegistration via $registrationMethod',
+      );
     } catch (e) {
       debugPrint('[MetaEventsService] Error tracking CompleteRegistration: $e');
-      await trackEvent('CompleteRegistration', parameters: {
-        'registration_method': registrationMethod,
-      });
+      await trackEvent(
+        'CompleteRegistration',
+        parameters: {'registration_method': registrationMethod},
+      );
     }
   }
 

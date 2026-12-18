@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:masti_adda_app/constants/app_colors.dart';
 import 'package:masti_adda_app/constants/enums.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/core/services/app_download_service.dart';
 import 'package:masti_adda_app/features/micro_drama/controllers/continue_watching_controller.dart';
 import 'package:masti_adda_app/features/micro_drama/controllers/micro_drama_controller.dart';
@@ -50,6 +51,10 @@ class _MicroDramaDetailScreenState extends State<MicroDramaDetailScreen> {
       _controller.fetchAllMicroDrama();
       _controller.fetchEpisodeDetail(widget.id);
       _watchlistController.fetchWatchlist();
+      MetaEventsService.trackViewContent(
+        contentId: widget.id,
+        contentType: 'microdrama',
+      );
     });
   }
 

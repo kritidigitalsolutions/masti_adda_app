@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:masti_adda_app/core/meta_events_service.dart';
 import 'package:masti_adda_app/features/audio_play/controllers/audio_stories_controller.dart';
 import 'package:masti_adda_app/features/audio_play/models/audio_story_model.dart';
 import 'package:masti_adda_app/features/audio_play/repositories/audio_repository.dart';
@@ -66,6 +67,14 @@ class AudioDetailController extends GetxController {
       }
     } else {
       isLoading.value = false;
+    }
+
+    if (storyId.value.isNotEmpty) {
+      MetaEventsService.trackViewContent(
+        contentId: storyId.value,
+        contentType: 'audio',
+        title: story.value?.title,
+      );
     }
   }
 

@@ -30,12 +30,12 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.163739706839-ffsbr3rfqb36t4moacdv48v1lu6hb8kh</string>
-				<string>fb2053683998513327</string>
+				<string>fb1212186207808218</string>
 			</array>
 		</dict>
 	</array>
 	<key>FacebookAppID</key>
-	<string>2053683998513327</string>
+	<string>1212186207808218</string>
 	<key>FacebookClientToken</key>
 	<string>2fe6aec5194490d3e53d68f9c3e29a3a</string>
 	<key>FacebookDisplayName</key>

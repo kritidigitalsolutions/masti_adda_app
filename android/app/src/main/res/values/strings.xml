@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Masti Adda</string>
-    <string name="facebook_app_id">2053683998513327</string>
-    <string name="fb_login_protocol_scheme">fb2053683998513327</string>
+    <string name="facebook_app_id">1212186207808218</string>
+    <string name="fb_login_protocol_scheme">fb1212186207808218</string>
     <string name="facebook_client_token">2fe6aec5194490d3e53d68f9c3e29a3a</string>
 </resources>

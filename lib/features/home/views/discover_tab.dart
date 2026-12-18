@@ -627,6 +627,9 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
     _currentQuery.value = query;
     _contentController.searchContent(query);
+    if (query.isNotEmpty) {
+      MetaEventsService.trackSearch(query: query);
+    }
   }
 
   Widget _buildExcitingBanner() {
